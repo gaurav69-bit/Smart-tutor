@@ -6,6 +6,7 @@ on:
       - "package*.json"
       - "playwright.config.js"
       - "tests/frontend/**"
+      - "tests/backend-browser/**"
       - "apps/api/**"
       - ".github/workflows/frontend-browser.yml"
 permissions:
@@ -60,6 +61,7 @@ jobs:
           cp -R src/. .integration-backend/src/
           cp -R public/. .integration-backend/public/
           cp tests/frontend/week5-feedback.spec.js .integration-backend/tests/frontend/
+          cp tests/backend-browser/st24-activation.spec.js .integration-backend/tests/frontend/
           cd .integration-backend
           npm ci
           npm ci --prefix apps/api --no-audit --no-fund

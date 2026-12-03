@@ -95,9 +95,11 @@ export default function Recovery({ reset = false }) {
       if (controller.signal.aborted) return;
       setDetails(err.details || {});
       setError(
-        [404, 503].includes(err.status)
+        ["CAPTCHA_INVALID", "CAPTCHA_UNAVAILABLE"].includes(err.code)
+          ? err.message
+          : [404, 503].includes(err.status)
           ? "Password recovery is not available from account services yet. Please try again later."
-          : reset && err.status === 400
+          : reset && err.status === 400 && err.code !== "CAPTCHA_INVALID"
             ? "This reset link may be invalid, expired or already used. Check your password or request a new link."
             : err.message,
       );
