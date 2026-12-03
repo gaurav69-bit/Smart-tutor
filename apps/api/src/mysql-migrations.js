@@ -123,6 +123,136 @@ const migrations = [
         table.bigInteger('expires_at').notNullable();
       });
     }
+  },
+  {
+    name: '005_admin_account_audit',
+    tables: ['account_status_events'],
+    async up(db) {
+      await db.schema.createTable('account_status_events', table => {
+        table.increments('id').primary();
+        table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+        table.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        table.string('previous_status', 20).notNullable();
+        table.string('new_status', 20).notNullable();
+        table.string('reason', 1000).nullable();
+        table.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+        table.index(['user_id', 'id']);
+      });
+    }
+  },
+  {
+    name: '006_student_enrolment',
+    tables: ['student_enrolments'],
+    async up(db) {
+      await db.schema.createTable('student_enrolments', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        table.string('username', 40).notNullable().unique();
+        table.date('date_of_birth').notNullable();
+        table.string('address', 300).notNullable();
+        table.text('subject_ids').notNullable();
+        table.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+      });
+    }
+  },
+  {
+    name: '007_tutor_profiles_and_subjects',
+    tables: ['subjects', 'profile_subjects', 'profile_settings'],
+    async up(db) {
+      await db.schema.createTable('subjects', table => {
+        table.increments('id').primary();
+        table.string('name', 100).notNullable().unique();
+      });
+      await db.schema.createTable('profile_subjects', table => {
+        table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+        table.integer('subject_id').unsigned().notNullable().references('id').inTable('subjects');
+        table.primary(['user_id', 'subject_id']);
+        table.index(['subject_id', 'user_id']);
+      });
+      await db.schema.createTable('profile_settings', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.string('timezone', 100).notNullable();
+        table.text('qualifications').nullable();
+        table.string('address', 300).nullable();
+      });
+      // Preserve legacy registration subjects rather than inventing a catalogue.
+      const rows = await db('account_registration_details').select('user_id', 'subject').orderBy('user_id');
+      for (const row of rows) {
+        const name = row.subject.trim();
+        if (!name) continue;
+        let subject = await db('subjects').where({ name }).first('id');
+        if (!subject) {
+          const [id] = await db('subjects').insert({ name });
+          subject = { id };
+        }
+        await db('profile_subjects').insert({ user_id: row.user_id, subject_id: subject.id });
+      }
+    }
+  },
+  {
+    name: '008_profile_photos',
+    tables: ['profile_photos'],
+    async up(db) {
+      await db.schema.createTable('profile_photos', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.specificType('image_data', 'MEDIUMBLOB').notNullable();
+        table.string('mime_type', 40).notNullable();
+        table.integer('byte_length').unsigned().notNullable();
+        table.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+      });
+    }
+  },
+  {
+    name: '009_admin_invitations',
+    tables: ['admin_invitations'],
+    async up(db) {
+      await db.schema.createTable('admin_invitations', table => {
+        table.increments('id').primary();
+        table.string('email', 200).notNullable().unique();
+        table.string('token_hash', 64).notNullable().unique();
+        table.string('bootstrap_slot', 20).nullable().unique();
+        table.timestamp('expires_at').notNullable();
+        table.timestamp('used_at').nullable();
+      });
+    }
+  },
+  {
+    name: '010_tutor_availability',
+    tables: ['tutor_availability', 'tutor_availability_exceptions'],
+    async up(db) {
+      for (const name of ['tutor_availability','tutor_availability_exceptions']) {
+        await db.schema.createTable(name, table => {
+          table.increments('id').primary();
+          table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+          // UTC epoch milliseconds avoid driver/server timezone conversion.
+          table.bigInteger('starts_ms').notNullable();
+          table.bigInteger('ends_ms').notNullable();
+          table.check('starts_ms < ends_ms');
+          table.unique(['user_id','starts_ms','ends_ms']);
+          table.index(['user_id','starts_ms']);
+          table.index(['user_id','ends_ms']);
+        });
+      }
+    }
+  },
+  {
+    name: '011_username_reservations',
+    tables: ['username_reservations'],
+    async up(db) {
+      const owners = new Map();
+      for (const table of ['account_registration_details','student_enrolments']) {
+        for (const row of await db(table).select('username','user_id')) {
+          const username = row.username.toLowerCase();
+          if (owners.has(username) && owners.get(username) !== row.user_id) throw Error('Conflicting existing usernames; manual reconciliation required');
+          owners.set(username,row.user_id);
+        }
+      }
+      await db.schema.createTable('username_reservations', table => {
+        table.string('username',40).primary();
+        table.integer('user_id').unsigned().notNullable().unique().references('id').inTable('users').onDelete('CASCADE');
+      });
+      for (const [username,user_id] of owners) await db('username_reservations').insert({username,user_id});
+    }
   }
 ];
 

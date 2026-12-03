@@ -5,7 +5,17 @@
     "deploymentEnabled": {
       "integration/week-4-welcome": false,
       "fix/ST-23-account-review": false,
-      "integration/ST-70-student-release": false
+      "integration/ST-70-student-release": false,
+      "feature/ST-109-admin-controls": false,
+      "integration/ST-109-admin-auth": false,
+      "feature/ST-74-password-reset": false,
+      "integration/ST-78-week5-security": false,
+      "feature/ST-75-admin-reauth": false,
+      "feature/ST-77-account-abuse-controls": false,
+      "fix/ST-144-password-recovery": false,
+      "feature/ST-24-frontend": false,
+      "integration/ST-113-week5-backend": false,
+      "release/security-tutor-integration": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
@@ -15,9 +25,16 @@
     "api/index.js": {
       "includeFiles": "apps/api/migrations/**",
       "maxDuration": 30
+    },
+    "api/outbox-retry.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/api/maintenance/outbox",
+      "destination": "/api/outbox-retry"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api/index?__route=:path*"
@@ -25,5 +42,11 @@
   ],
   "regions": [
     "hnd1"
+  ],
+  "crons": [
+    {
+      "path": "/api/maintenance/outbox",
+      "schedule": "0 0 * * *"
+    }
   ]
 }
