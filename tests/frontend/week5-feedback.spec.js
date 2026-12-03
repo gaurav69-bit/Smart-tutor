@@ -88,3 +88,52 @@ test('reset CAPTCHA refusal is not reported as an expired reset link', async ({p
   await expect(page.getByRole('alert')).toContainText('Security check was not accepted');
   await expect(page.getByRole('alert')).not.toContainText('already used');
 });
+
+test('activation blocks nine characters and submits the agreed ten-character minimum', async ({page}) => {
+  const payloads = [];
+  await page.route('http://127.0.0.1:4173/api/**', route => {
+    if (route.request().url().endsWith('/auth/activate-student')) {
+      payloads.push(route.request().postDataJSON());
+      return route.fulfill({status:200,contentType:'application/json',body:'{"message":"Accepted"}'});
+    }
+    return route.fulfill({status:401,contentType:'application/json',body:'{}'});
+  });
+  await page.goto('/#/activate-student?token='+'a'.repeat(64));
+  const password=page.getByLabel('New password',{exact:true});
+  const confirm=page.getByLabel('Confirm new password');
+  await password.fill('Boundary9');
+  await confirm.fill('Boundary9');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button',{name:'Activate account',exact:true}).click();
+  expect(await password.evaluate(el=>el.validity.tooShort)).toBe(true);
+  expect(payloads).toHaveLength(0);
+  await password.fill('Boundary10');
+  await confirm.fill('Boundary10');
+  await page.getByRole('button',{name:'Activate account',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('Student account activated');
+  expect(payloads).toHaveLength(1);
+  expect(payloads[0].password).toHaveLength(10);
+});
+
+test('activation input limits typing to 128 characters without sending confirmation', async ({page}) => {
+  let payload;
+  await page.route('http://127.0.0.1:4173/api/**', route => {
+    if (route.request().url().endsWith('/auth/activate-student')) {
+      payload=route.request().postDataJSON();
+      return route.fulfill({status:200,contentType:'application/json',body:'{"message":"Accepted"}'});
+    }
+    return route.fulfill({status:401,contentType:'application/json',body:'{}'});
+  });
+  await page.goto('/#/activate-student?token='+'a'.repeat(64));
+  const password=page.getByLabel('New password',{exact:true});
+  await password.fill('A'.repeat(128));
+  await password.press('End');
+  await password.pressSequentially('Z');
+  await expect(password).toHaveValue('A'.repeat(128));
+  await page.getByLabel('Confirm new password').fill('A'.repeat(128));
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button',{name:'Activate account',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('Student account activated');
+  expect(payload.password).toHaveLength(128);
+  expect(payload).not.toHaveProperty('confirm');
+});
