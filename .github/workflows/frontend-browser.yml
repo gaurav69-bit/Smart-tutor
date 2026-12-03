@@ -46,12 +46,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Existing baseline; final accepted pin remains unchanged pending review.
+          # Historical regression baseline; not the accepted backend pin.
           - kind: baseline
             backend_ref: 5270637e6b2d27e91477c36985c00d9338545a3b
-          # Explicit candidate verification requested by the backend owners.
+          # Accepted backend reviewed by Gaurav; includes PR #48 runtime tests.
           - kind: candidate
-            backend_ref: 5fe799155dbfa67ab96e9b3df3b70759f153526a
+            backend_ref: 3918b0059a0962f2567db05524fd198cc5276457
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
