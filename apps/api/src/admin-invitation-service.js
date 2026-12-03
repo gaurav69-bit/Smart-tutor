@@ -6,7 +6,7 @@ import { saveRegistrationDetails } from './registration-details.js';
 
 const inviteTtlMs = 24 * 60 * 60_000;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const isDuplicate = error => ['ER_DUP_ENTRY', 'SQLITE_CONSTRAINT_UNIQUE'].includes(error?.code);
+const isDuplicate = error => ['ER_DUP_ENTRY', 'SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_CONSTRAINT_PRIMARYKEY'].includes(error?.code);
 const second = now => Math.floor(now / 1000) * 1000;
 const isDeadlock = error => error?.code === 'ER_LOCK_DEADLOCK' || error?.errno === 1213;
 
