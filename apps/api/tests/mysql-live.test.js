@@ -89,7 +89,6 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     assert.equal((await auth.lookupSession(sessionHash)).account.email, integrated.email);
     assert.equal(await auth.revokeSession(sessionHash), true);
     assert.ok((await auth.lookupSession(sessionHash)).revokedAt != null);
-    assert.ok((await db('otp_challenges').where({ user_id: integrated.id, purpose: 'login:st109-test' }).first()).consumed_at);
 
     const id = await enqueueEmail(db, {
       userId: account.id, recipient: 'mysql@example.test',
@@ -193,6 +192,7 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     await service.changeStatus('synthetic-admin', integrated.id, { status: 'active' });
     assert.equal((await db('users').where({ id: integrated.id }).first()).approval_status, 'approved');
     assert.ok((await auth.lookupSession(sessionHash)).revokedAt != null);
+    assert.ok((await db('otp_challenges').where({ user_id: integrated.id, purpose: 'login:st109-test' }).first()).consumed_at);
     assert.deepEqual(await migrateMySQL(db), []);
   } finally {
     await db.destroy();
