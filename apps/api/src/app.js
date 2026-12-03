@@ -1,4 +1,5 @@
 import express from 'express';
+import { accountAbuseMiddleware } from './auth/account-abuse.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
 import { resendVerificationHandler } from './auth/verification-resend-handler.js';
@@ -17,6 +18,7 @@ export function createApp(db, {
   revokeSession,
   lookupSession,
   checkRateLimit,
+  verifyCaptcha,
   allowedOrigin
 } = {}) {
   const app = express();
@@ -42,26 +44,12 @@ export function createApp(db, {
     next();
   });
 
+  if (verifyCaptcha && typeof checkRateLimit !== 'function') {
+    throw new TypeError('CAPTCHA requires an account rate limiter');
+  }
   if (typeof checkRateLimit === 'function') {
     if (process.env.VERCEL) app.set('trust proxy', 1);
-    app.use('/api/auth', async (req, res, next) => {
-      if (req.method !== 'POST') return next();
-      // JSON and same-origin checks protect cookie mutations against cross-site forms.
-      if (!req.is('application/json') && !req.path.endsWith('/logout')) {
-        return res.status(415).json({ error: { code: 'JSON_REQUIRED', message: 'JSON required' } });
-      }
-      const origin = req.headers.origin;
-      if (origin && origin !== allowedOrigin) {
-        return res.status(403).json({ error: { code: 'INVALID_ORIGIN', message: 'Request not allowed' } });
-      }
-      const scope = req.path;
-      const allowed = await checkRateLimit(scope, req.ip || 'unknown', scope === '/register' ? 10 : 30);
-      if (!allowed) {
-        res.set('Retry-After', '900');
-        return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Please try again later' } });
-      }
-      next();
-    });
+    app.use('/api/auth', accountAbuseMiddleware({ checkRateLimit, allowedOrigin, verifyCaptcha }));
   }
 
   app.post('/api/auth/register', registrationHandler(registerAccount, validateProfileAndConsent));
