@@ -48,7 +48,7 @@ export function createLoginOtpAdapter(db, { hashSecret, clock = Date.now } = {})
         const auth = createAuthPersistenceAdapters(trx, { verifyPassword });
         if (!await auth.authenticatePassword(email, password)) return null;
 
-        const challenges = trx('otp_challenges').where({ user_id: user.id }).whereLike('purpose', prefix + '%');
+        const challenges = trx('otp_challenges').where({ user_id: user.id }).where('purpose', 'like', prefix + '%');
         const latest = await challenges.clone().orderBy('id', 'desc').first();
         const now = clock();
         if (latest && new Date(latest.created_at).getTime() > now - cooldownMs) {

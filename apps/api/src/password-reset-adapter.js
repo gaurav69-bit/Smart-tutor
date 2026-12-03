@@ -55,7 +55,7 @@ export function createPasswordResetAdapter(db, appOrigin, { clock = Date.now } =
         if (updated !== 1) throw new Error('Password recovery storage unavailable');
         await trx('sessions').where({ user_id: user.id, revoked_at: null }).update({ revoked_at: now });
         await trx('otp_challenges').where({ user_id: user.id, consumed_at: null })
-          .whereLike('purpose', 'login:%').update({ consumed_at: now });
+          .where('purpose', 'like', 'login:%').update({ consumed_at: now });
         return true;
       });
     }
