@@ -24,7 +24,7 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
   const db = createDatabaseConnection();
   try {
     const applied = await migrateMySQL(db);
-    assert.deepEqual(applied, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '009_admin_invitations']);
+    assert.deepEqual(applied, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations']);
     assert.deepEqual(await migrateMySQL(db), []);
     // Exercise the running Express health route against the actual MySQL connection.
     const server = createApp(db).listen(0, '127.0.0.1');

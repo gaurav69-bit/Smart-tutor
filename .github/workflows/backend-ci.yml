@@ -108,3 +108,8 @@ jobs:
           node --test --test-name-pattern "disposable MySQL" tests/password-reset-http.test.js
           node --test --test-name-pattern "disposable MySQL" tests/login-otp-http.test.js
           node --test --test-name-pattern "disposable MySQL" tests/st76-suspension-otp.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/profile-integration-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/tutor-availability-service.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/availability-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/week5-cross-feature.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/student-activation.test.js

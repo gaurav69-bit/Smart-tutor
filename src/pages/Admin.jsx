@@ -114,8 +114,7 @@ export default function Admin({ operations = false }) {
           <details className="panel spaced">
             <summary>Add a student account</summary>
             <p>
-              The account service must send verification and password-setup
-              instructions. No password is shared with the administrator.
+              Create a pending record, then issue an activation invitation below. The student chooses their password.
             </p>
             <ResourceState resource={subjects}>
               <ServiceForm
@@ -124,7 +123,7 @@ export default function Admin({ operations = false }) {
                 status={201}
                 submit="Create student account"
                 disabled={!subjects.data?.length}
-                success="Student account request accepted; email delivery is not confirmed."
+                success="Pending student record created. Issue an activation invitation from the account list."
                 transform={(data) => {
                   const values = Object.fromEntries(data);
                   if (values.dob > new Date().toISOString().slice(0, 10))
@@ -252,7 +251,12 @@ export default function Admin({ operations = false }) {
                       <td>{u.role}</td>
                       <td>{u.status}</td>
                       <td>
-                        {u.role !== "admin" &&
+                        {u.role === "student" && u.status === "pending" && u.enrolled === true ? (
+                          <div className="management-grid">
+                            <ServiceForm label={`Issue activation for ${u.name}`} path={`/admin/students/${encodeURIComponent(u.id)}/activation`} submit="Issue activation" success="Invitation queued; inbox delivery is not confirmed." transform={()=>({})}>{()=> <p>Issue or replace the activation link.</p>}</ServiceForm>
+                            <ServiceForm label={`Cancel activation for ${u.name}`} path={`/admin/students/${encodeURIComponent(u.id)}/activation/cancel`} submit="Cancel activation" success="Activation invitation cancelled." transform={()=>({})}>{()=> <p>Invalidate existing links.</p>}</ServiceForm>
+                          </div>
+                        ) : u.role !== "admin" &&
                         u.status !== "pending" &&
                         u.status !== "rejected" ? (
                           <StatusAction

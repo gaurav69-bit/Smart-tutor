@@ -10,7 +10,7 @@ import { createVerificationToken } from './auth/verification-token.js';
 import { verificationEmail, welcomeEmail, createBrevoMailTransport } from './auth/account-mail.js';
 import { processPendingOutbox } from './outbox-dispatcher.js';
 
-export function createAccountRuntime(db, env = process.env, { send } = {}) {
+export function createAccountRuntime(db, env = process.env, { send, captchaFetch } = {}) {
   const appUrl = new URL(env.APP_URL);
   if (appUrl.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(appUrl.hostname)) {
     throw new Error('APP_URL must use HTTPS');
@@ -26,7 +26,7 @@ export function createAccountRuntime(db, env = process.env, { send } = {}) {
   };
   const dispatch = recipient => processPendingOutbox(db, { send: transport, limit: 1, recipient });
   const verifyCaptcha = env.TURNSTILE_SECRET_KEY || env.TURNSTILE_HOSTNAME
-    ? createTurnstileVerifier({ secret: env.TURNSTILE_SECRET_KEY, hostname: env.TURNSTILE_HOSTNAME })
+    ? createTurnstileVerifier({ secret: env.TURNSTILE_SECRET_KEY, hostname: env.TURNSTILE_HOSTNAME, fetchImpl: captchaFetch })
     : undefined;
   const persistence = createAuthPersistenceAdapters(db, { verifyPassword });
   return {
@@ -60,7 +60,7 @@ export function createAccountRuntime(db, env = process.env, { send } = {}) {
         account, validatedProfile: profile, token, expiresAt, message
       });
       // Queue commits before delivery. A mail failure leaves an explicit retryable outbox.
-      try { await dispatch(account.email); } catch { console.error('Account email dispatch unavailable'); }
+      try { if ((await dispatch(account.email)).failed) console.error('Account email dispatch failed; pending retry'); } catch { console.error('Account email dispatch unavailable'); }
       return result;
     },
     async queueVerificationResend(email) {
@@ -68,7 +68,7 @@ export function createAccountRuntime(db, env = process.env, { send } = {}) {
         createToken: () => createVerificationToken().token,
         renderVerificationEmail, tokenTtlMs: 30 * 60_000, cooldownMs: 60_000
       })(email);
-      try { await dispatch(email); } catch { console.error('Account email dispatch unavailable'); }
+      try { if ((await dispatch(email)).failed) console.error('Account email dispatch failed; pending retry'); } catch { console.error('Account email dispatch unavailable'); }
     },
     async checkRateLimit(scope, identity, max, windowMs = 15 * 60_000) {
       const now = Date.now();

@@ -1,5 +1,6 @@
 import { createApp } from '../apps/api/src/app.js';
 import { migrate, openDatabase } from '../apps/api/src/db.js';
+import { createWeek5Runtime } from '../apps/api/src/week5-runtime.js';
 import { createAccountRuntime } from '../apps/api/src/account-runtime.js';
 import { createDatabaseConnection } from '../apps/api/src/database-connection.js';
 
@@ -20,7 +21,7 @@ const db = client === 'mysql2' || process.env.ACCOUNTS_ENABLED === 'true'
   : openDatabase(':memory:');
 if (client === 'sqlite3' && process.env.ACCOUNTS_ENABLED !== 'true') migrate(db);
 const accountRuntime = process.env.ACCOUNTS_ENABLED === 'true'
-  ? createAccountRuntime(db) : {};
+  ? (process.env.WEEK5_ENABLED === 'true' ? createWeek5Runtime(db) : createAccountRuntime(db)) : {};
 const app = createApp(db, accountRuntime);
 
 export default function handler(req, res) {

@@ -8,7 +8,7 @@ import { createVerificationResendAdapter } from '../src/verification-outbox-adap
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { processPendingOutbox } from '../src/outbox-dispatcher.js';
 import { createLocalMailCapture, verificationEmail } from '../src/auth/account-mail.js';
-import { createAccountRuntime } from '../src/account-runtime.js';
+import { createWeek5Runtime } from '../src/week5-runtime.js';
 import { createLoginOtpAdapter } from '../src/login-otp-adapter.js';
 import { createPasswordResetAdapter } from '../src/password-reset-adapter.js';
 import { createAdminAuthAdapter } from '../src/admin-auth-adapter.js';
@@ -62,21 +62,9 @@ export async function startBrowserAuthFixture(browserOrigin, { week5 = false } =
     let options = week4Options;
     if (week5) {
       const clock = () => Date.now() + clockOffset;
-      const admin = createAdminAuthAdapter(db, { clock });
-      invitations = createAdminInvitationService(db, {
-        ...admin, appOrigin: browserOrigin, bootstrapEmail: 'st78-admin@example.test', clock
-      });
-      options = {
-        ...createAccountRuntime(db, { APP_URL: browserOrigin }, { send: capture.send }),
-        ...createPasswordResetAdapter(db, browserOrigin, { clock }),
-        ...createLoginOtpAdapter(db, { clock, hashSecret: 'isolated-browser-fixture-only-secret' }),
-        ...admin,
-        ...invitations,
-        adminIntegration: {
-          service: createAdminAccountService(db, admin),
-          confirmAdminPassword: admin.confirmAdminPassword
-        }
-      };
+      options = createWeek5Runtime(db,{APP_URL:browserOrigin,OTP_HASH_SECRET:'isolated-browser-fixture-only-secret',BOOTSTRAP_ADMIN_EMAIL:'st78-admin@example.test'},{send:capture.send,clock,fixtureMail:true});
+      invitations = options;
+      await db('subjects').insert({name:'Synthetic mathematics'});
     }
     server = createApp(db, options).listen(3001, '127.0.0.1');
     await once(server, 'listening');

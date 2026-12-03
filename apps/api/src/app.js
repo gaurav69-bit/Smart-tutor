@@ -1,4 +1,7 @@
 import express from 'express';
+import {mountStudentActivationRoutes} from './student-activation-routes.js';
+import { mountProfileRoutes } from './profile-http-routes.js';
+import { mountAvailabilityRoutes } from './availability-http-routes.js';
 import { mountAdminRoutes } from './admin-http-routes.js';
 import { startLoginOtpHandler, verifyLoginOtpHandler, resendLoginOtpHandler } from './auth/login-otp-handler.js';
 import { forgotPasswordHandler, resetPasswordHandler } from './auth/password-reset-handler.js';
@@ -33,7 +36,10 @@ export function createApp(db, {
   checkRateLimit,
   verifyCaptcha,
   allowedOrigin,
-  adminIntegration
+  adminIntegration,
+  profileIntegration = false,
+  studentActivationIntegration,
+  availabilityIntegration = false
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -83,6 +89,10 @@ export function createApp(db, {
   app.post('/api/auth/logout', logoutHandler({ revokeSession }));
   app.get('/api/auth/me', currentSessionHandler(lookupSession, { allowAdmin: Boolean(startLoginOtp && verifyLoginOtp) }));
   if (adminIntegration) mountAdminRoutes(app, { ...adminIntegration, allowedOrigin, checkRateLimit });
+
+  if (studentActivationIntegration) mountStudentActivationRoutes(app,{service:studentActivationIntegration,allowedOrigin,checkRateLimit});
+  if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
+  if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {
