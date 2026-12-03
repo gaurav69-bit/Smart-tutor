@@ -139,6 +139,21 @@ const migrations = [
         table.index(['user_id', 'id']);
       });
     }
+  },
+  {
+    name: '006_student_enrolment',
+    tables: ['student_enrolments'],
+    async up(db) {
+      await db.schema.createTable('student_enrolments', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        table.string('username', 40).notNullable().unique();
+        table.date('date_of_birth').notNullable();
+        table.string('address', 300).notNullable();
+        table.text('subject_ids').notNullable();
+        table.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+      });
+    }
   }
 ];
 
