@@ -6,7 +6,8 @@ import { registerWithVerificationOutbox } from '../src/registration-outbox.js';
 
 const expectedMigrations = [
   '001_initial_schema', '002_account_identity_and_outbox',
-  '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits'
+  '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits',
+  '005_admin_account_audit'
 ];
 const schema = {
   users: ['id', 'email', 'role', 'approval_status', 'email_verified_at'],
@@ -16,6 +17,7 @@ const schema = {
   email_outbox: ['recipient', 'status', 'attempts'], otp_challenges: ['challenge_hash'],
   email_delivery_attempts: ['provider_message_id'],
   account_registration_details: ['username', 'date_of_birth', 'terms_version', 'terms_accepted_at'],
+  account_status_events: ['id', 'user_id', 'actor_id', 'previous_status', 'new_status', 'reason', 'created_at'],
   auth_request_limits: ['key_hash'], schema_migrations: ['name']
 };
 const count = async (db, table, where) => Number((await db(table).where(where).count({ n: '*' }).first()).n);
