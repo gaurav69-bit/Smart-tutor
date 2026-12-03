@@ -3,6 +3,7 @@ import { migrate, openDatabase } from '../apps/api/src/db.js';
 import { createWeek5Runtime } from '../apps/api/src/week5-runtime.js';
 import { createAccountRuntime } from '../apps/api/src/account-runtime.js';
 import { createDatabaseConnection } from '../apps/api/src/database-connection.js';
+import { normalizeVercelRequest } from './request-routing.js';
 
 // Reuse a connection pool across warm invocations. Schema upgrades run separately.
 const hosted = process.env.VERCEL_ENV === 'production';
@@ -25,12 +26,6 @@ const accountRuntime = process.env.ACCOUNTS_ENABLED === 'true'
 const app = createApp(db, accountRuntime);
 
 export default function handler(req, res) {
-  const url = new URL(req.url, 'http://localhost');
-  const path = url.searchParams.get('__route');
-  if (path !== null) {
-    url.searchParams.delete('__route');
-    const query = url.searchParams.toString();
-    req.url = '/api/' + path.replace(/^\/+/, '') + (query ? '?' + query : '');
-  }
+  normalizeVercelRequest(req);
   return app(req, res);
 }
