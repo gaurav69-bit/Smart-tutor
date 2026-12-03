@@ -40,13 +40,16 @@ async function exercise(db){
  assert.equal((await post(path,{},cookie,'https://evil.example.test')).status,403);
  assert.equal((await post(path,{},cookie)).status,200);
  const first=await token();
+ assert.equal((await post(path,{},cookie)).status,429);
  assert.equal((await post(path+'/cancel',{},cookie)).status,200);
  const accept=(t,terms=true)=>post('/auth/activate-student',{token:t,password,terms});
  assert.equal((await accept(first)).status,400);
+ now+=61000;
  assert.equal((await post(path,{},cookie)).status,200);const expired=await token();
  // Expire only this synthetic token, keeping the administrator session current.
  await db('auth_tokens').where({user_id:user.id,purpose:'student_activation',used_at:null}).update({expires_at:new Date(now-1000)});
  assert.equal((await accept(expired)).status,400);
+ now+=61000;
  assert.equal((await post(path,{},cookie)).status,200);const good=await token();
  assert.equal((await accept(good,false)).status,400);
  assert.equal(await db('account_secrets').where({user_id:user.id}).first(),undefined);
