@@ -9,12 +9,13 @@ import {createStudentActivationService} from './student-activation-service.js';
 import {createLoginOtpAdapter} from './login-otp-adapter.js';
 import {createPasswordResetAdapter} from './password-reset-adapter.js';
 import {validateSubjectIds} from './tutor-profile-service.js';
-export function createWeek5Runtime(db,env=process.env,{send,clock=Date.now,fixtureMail=false}={}){
+export function createWeek5Runtime(db,env=process.env,{send,clock=Date.now,fixtureMail=false,captchaFetch}={}){
  const production=env.NODE_ENV==='production'||env.VERCEL_ENV==='production';
  if(production&&(!env.TURNSTILE_SECRET_KEY?.trim()||!env.TURNSTILE_HOSTNAME?.trim()))throw new Error('Production Week 5 requires Turnstile secret and hostname');
+ if(production&&new URL(env.APP_URL).protocol!=='https:')throw new Error('Production Week 5 requires HTTPS');
  if(production&&fixtureMail)throw new Error('Fixture mail is forbidden in production');
  const transport=send||createBrevoMailTransport({apiKey:env.BREVO_API_KEY,senderEmail:env.MAIL_FROM});
- const base=createAccountRuntime(db,env,{send:transport});
+ const base=createAccountRuntime(db,env,{send:transport,captchaFetch});
  // Bounded delivery after committed transactions; failures remain durable.
  // Never expose addresses, tokens or provider exceptions in logs.
  async function dispatchPendingMail(options={}){
