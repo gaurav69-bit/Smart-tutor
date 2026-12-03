@@ -5,7 +5,8 @@
     "deploymentEnabled": {
       "integration/week-4-welcome": false,
       "fix/ST-23-account-review": false,
-      "integration/ST-70-student-release": false
+      "integration/ST-70-student-release": false,
+      "feature/ST-74-password-reset": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
