@@ -5,7 +5,7 @@ import {migrateMySQL} from '../src/mysql-migrations.js';
 import {createWeek5Runtime} from '../src/week5-runtime.js';
 import {hashPassword} from '../src/auth/password.js';
 import {hashVerificationToken} from '../src/auth/verification-token.js';
-import {createSessionToken,SESSION_COOKIE_NAME} from '../src/auth/session-token.js';
+import {createSessionToken} from '../src/auth/session-token.js';
 const env={NODE_ENV:'production',APP_URL:'https://smarttutor.example.test',OTP_HASH_SECRET:'synthetic-runtime-test-key-not-for-production',TURNSTILE_SECRET_KEY:'synthetic-test',TURNSTILE_HOSTNAME:'smarttutor.example.test',BOOTSTRAP_ADMIN_EMAIL:'bootstrap@example.test'};
 const send=async()=>({messageId:'synthetic'});
 test('Week 5 production CAPTCHA configuration fails closed',async()=>{
@@ -62,8 +62,26 @@ test('Week 5 runtime dispatches committed mail and retries failures without fixt
   assert.match(messages.at(-1).subject,/Welcome/);
   const session=createSessionToken({now});
   await db('sessions').insert({id:session.tokenHash,user_id:admin.id,expires_at:new Date(session.expiresAt)});
-  const context={cookie:SESSION_COOKIE_NAME+'='+session.token};
-  // Remaining admin issue paths are covered by the HTTP integration suite.
+  const context={sessionHash:session.tokenHash};
+  assert.equal(await runtime.confirmAdminPassword(context,password),true);
+
+  const invitedAdminEmail='invited-admin@example.test';
+  await runtime.inviteAdmin(context,invitedAdminEmail);
+  assert.equal(messages.at(-1).to,invitedAdminEmail);
+  assert.match(messages.at(-1).subject,/administrator invitation/);
+  assert.equal((await db('email_outbox').where({recipient:invitedAdminEmail}).first()).status,'sent');
+
+  const enrolledStudentEmail='enrolled-student@example.test';
+  const [subjectId]=await db('subjects').insert({name:'Synthetic mathematics'});
+  await runtime.adminIntegration.service.enrolStudent(context,{
+   name:'Enrolled student',email:enrolledStudentEmail,username:'enrolled_student',
+   dob:'2000-01-01',address:'Synthetic address',subjects:[subjectId]
+  });
+  const student=await db('users').where({email:enrolledStudentEmail}).first('id');
+  await runtime.studentActivationIntegration.issue(context,student.id);
+  assert.equal(messages.at(-1).to,enrolledStudentEmail);
+  assert.match(messages.at(-1).subject,/Activate your Smart Tutor student account/);
+  assert.equal((await db('email_outbox').where({recipient:enrolledStudentEmail}).first()).status,'sent');
   assert.equal(await db('email_outbox').where({status:'pending'}).count({n:'*'}).first().then(r=>Number(r.n)),0);
  }finally{await db.destroy();}
 });
