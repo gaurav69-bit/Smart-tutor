@@ -14,6 +14,7 @@ import Account, { Verify } from "./pages/Account.jsx";
 import Recovery from "./pages/Recovery.jsx";
 import Otp from "./pages/Otp.jsx";
 import Invitation from "./pages/Invitation.jsx";
+import StudentActivation from "./pages/StudentActivation.jsx";
 import Tutors from "./pages/Tutors.jsx";
 import Workspace from "./pages/Workspace.jsx";
 import Directory, { Contact } from "./pages/Directory.jsx";
@@ -60,6 +61,7 @@ function Layout() {
           />
           <Route path="/otp" element={<Otp />} />
           <Route path="/accept-invitation" element={<Invitation />} />
+          <Route path="/activate-student" element={<StudentActivation />} />
           <Route
             path="/dashboard/*"
             element={

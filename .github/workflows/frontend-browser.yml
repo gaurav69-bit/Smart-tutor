@@ -39,3 +39,38 @@ jobs:
             test-results/
             test-results-captcha/
           retention-days: 7
+  week5-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          # Team ST-113 draft backend; isolated test checkout, never a release merge.
+          ref: 5270637e6b2d27e91477c36985c00d9338545a3b
+          path: .integration-backend
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: package.json
+      - name: Test current frontend against pinned team backend
+        run: |
+          cp -R src/. .integration-backend/src/
+          cp -R public/. .integration-backend/public/
+          cp tests/frontend/week5-feedback.spec.js .integration-backend/tests/frontend/
+          cd .integration-backend
+          npm ci
+          npm ci --prefix apps/api --no-audit --no-fund
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:frontend -- --output=test-results-integration
+        env:
+          VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: st24-pinned-backend-browser-evidence
+          path: .integration-backend/test-results-integration/
+          retention-days: 7

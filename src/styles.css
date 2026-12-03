@@ -1,5 +1,5 @@
 /* Public/home/form styles adapted from Gaurav Aryal’s reference at 3a9f2bf. */
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap");
+@import url("/fonts/fonts.css");
 :root {
   font-family: "DM Sans", sans-serif;
   color: #233e38;
@@ -54,19 +54,19 @@ h3 {
   letter-spacing: -0.045em;
 }
 h1 {
-  font-size: clamp(35px, 4.5vw, 60px);
+  font-size: 1.2rem;
   font-weight: 600;
   line-height: 1.17;
   margin-bottom: 24px;
 }
 h2 {
-  font-size: 36px;
+  font-size: 1.2rem;
   font-weight: 500;
   line-height: 1.25;
   margin-bottom: 20px;
 }
 h3 {
-  font-size: 19px;
+  font-size: 1.2rem;
   font-weight: 600;
   margin-bottom: 10px;
 }
@@ -89,7 +89,7 @@ small {
   background: #e9efe3;
   padding: 10px;
   text-align: center;
-  font-size: 11px;
+  font-size: 1.2rem;
 }
 .announcement a {
   font-weight: 600;
@@ -108,9 +108,9 @@ header {
 .brand {
   display: flex;
   align-items: center;
-  font-size: 25px;
+  font-size: 1.2rem;
   font-weight: 700;
-  letter-spacing: -1.3px;
+  letter-spacing: -0.02em;
 }
 .brand > span:not(.brand-icon) {
   font-weight: 400;
@@ -128,7 +128,7 @@ header {
 .header-inner nav {
   display: flex;
   gap: 30px;
-  font-size: 13px;
+  font-size: 1.2rem;
 }
 .header-inner nav a.active {
   color: var(--green);
@@ -141,7 +141,7 @@ header {
   gap: 22px;
 }
 .login-link {
-  font-size: 13px;
+  font-size: 1.2rem;
 }
 .btn {
   border: 1px solid var(--green);
@@ -153,7 +153,7 @@ header {
   justify-content: center;
   align-items: center;
   gap: 16px;
-  font-size: 13px;
+  font-size: 1.2rem;
   font-weight: 500;
   transition: background 0.2s;
 }
@@ -190,7 +190,7 @@ header {
   display: none;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: 1.8px;
   color: var(--green);
@@ -205,18 +205,18 @@ header {
   padding-bottom: 70px;
 }
 .hero h1 {
-  font-size: clamp(42px, 4.7vw, 65px);
-  letter-spacing: -3px;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
   line-height: 1.12;
   margin: 24px 0;
 }
 .hero h1 em {
-  font-size: 0.96em;
-  letter-spacing: -2.5px;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
   color: var(--green);
 }
 .hero > div > p {
-  font-size: 14px;
+  font-size: 1.2rem;
   max-width: 420px;
   line-height: 1.9;
   margin-bottom: 26px;
@@ -236,13 +236,13 @@ header {
   outline: 0;
   min-width: 0;
   flex: 1;
-  font-size: 12px;
+  font-size: 1.2rem;
 }
 .hero-search .btn {
   padding: 12px 13px;
 }
 .popular {
-  font-size: 10px;
+  font-size: 1.2rem;
   color: var(--muted);
   display: flex;
   gap: 10px;
@@ -255,12 +255,12 @@ header {
   display: flex;
   gap: 12px;
   align-items: center;
-  font-size: 10px;
+  font-size: 1.2rem;
   margin-top: 35px;
 }
 .hero-note small {
   display: block;
-  font-size: 9px;
+  font-size: 1.2rem;
   margin-top: 4px;
 }
 .mini-stack {
@@ -275,7 +275,7 @@ header {
   border: 2px solid #fafbf7;
   border-radius: 50%;
   margin-left: -8px;
-  font-size: 8px;
+  font-size: 1.2rem;
   background: #e4bfa7;
 }
 .mini-stack b:nth-child(2) {
@@ -311,12 +311,12 @@ header {
   box-shadow: 0 14px 30px #233e3810;
 }
 .art-label {
-  font-size: 8px;
+  font-size: 1.2rem;
   letter-spacing: 1.6px;
 }
 .art-title {
-  font-size: 30px;
-  letter-spacing: -1px;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
   font-family: "Manrope", sans-serif;
   margin-top: 20px;
 }
@@ -346,19 +346,19 @@ header {
 .book-left > span {
   font-family: Georgia;
   font-style: italic;
-  font-size: 11px;
+  font-size: 1.2rem;
 }
 .book-left strong {
   display: block;
-  font-size: 22px;
+  font-size: 1.2rem;
   line-height: 1.1;
-  letter-spacing: -1.2px;
+  letter-spacing: -0.02em;
   font-weight: 500;
   margin-top: 7px;
 }
 .book-left i {
   display: block;
-  font-size: 25px;
+  font-size: 1.2rem;
   margin-top: 14px;
 }
 .book-right {
@@ -376,7 +376,7 @@ header {
 }
 .book-right span,
 .art-top > small {
-  font-size: 9px;
+  font-size: 1.2rem;
 }
 .float-card {
   position: absolute;
@@ -395,12 +395,12 @@ header {
   transform: rotate(-4deg);
 }
 .float-card b {
-  font-size: 11px;
+  font-size: 1.2rem;
   font-weight: 600;
 }
 .float-card small {
   display: block;
-  font-size: 9px;
+  font-size: 1.2rem;
   margin-top: 5px;
 }
 .float-icon {
@@ -420,7 +420,7 @@ header {
   transform: rotate(7deg);
 }
 .float-two > span {
-  font-size: 33px;
+  font-size: 1.2rem;
   color: #c17f42;
 }
 .spark {
@@ -431,12 +431,12 @@ header {
 .s1 {
   left: 12px;
   top: 45px;
-  font-size: 48px;
+  font-size: 1.2rem;
 }
 .s2 {
   right: 7px;
   bottom: 35px;
-  font-size: 39px;
+  font-size: 1.2rem;
   color: var(--green);
 }
 .belief-bar {
@@ -452,7 +452,7 @@ header {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 10px;
+  font-size: 1.2rem;
   color: #56695a;
 }
 .belief-bar svg {
@@ -473,13 +473,13 @@ header {
   margin: 13px 0 0;
 }
 .section-heading p {
-  font-size: 12px;
+  font-size: 1.2rem;
 }
 .text-link {
   border: 0;
   background: none;
   padding: 0;
-  font-size: 12px;
+  font-size: 1.2rem;
   font-weight: 600;
   color: var(--green);
 }
@@ -526,16 +526,16 @@ header {
 }
 .subject-top > span {
   font-family: Georgia;
-  font-size: 28px;
-  letter-spacing: -2px;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
 }
 .subject-card h3 {
-  font-size: 17px;
+  font-size: 1.2rem;
   margin-bottom: 8px;
 }
 .subject-card p,
 .subject-card small {
-  font-size: 10px;
+  font-size: 1.2rem;
 }
 .subject-card p {
   margin-bottom: 22px;
@@ -581,7 +581,7 @@ header {
   justify-content: center;
   width: 38px;
   height: 38px;
-  font-size: 13px;
+  font-size: 1.2rem;
   border-radius: 50%;
   font-weight: 600;
   flex-shrink: 0;
@@ -591,7 +591,7 @@ header {
   width: 100px;
   height: 100px;
   font-family: Georgia;
-  font-size: 38px;
+  font-size: 1.2rem;
   font-weight: 400;
   border: 1px solid #ffffff9c;
   background: #ffffff45;
@@ -603,7 +603,7 @@ header {
   background: #ffffffdb;
   border-radius: 4px;
   padding: 6px 8px;
-  font-size: 8px;
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -614,7 +614,7 @@ header {
   right: 23px;
   bottom: 10px;
   font-family: Georgia;
-  font-size: 58px;
+  font-size: 1.2rem;
   opacity: 0.45;
 }
 .tutor-content {
@@ -627,22 +627,22 @@ header {
   gap: 8px;
 }
 .tutor-title h3 {
-  font-size: 18px;
+  font-size: 1.2rem;
   margin-bottom: 7px;
 }
 .rating {
-  font-size: 10px;
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
   gap: 4px;
   color: #8b6b31;
 }
 .tutor-subjects {
-  font-size: 10px;
+  font-size: 1.2rem;
   color: var(--green);
 }
 .tutor-bio {
-  font-size: 11px;
+  font-size: 1.2rem;
   line-height: 1.85;
   min-height: 60px;
 }
@@ -651,11 +651,11 @@ header {
   padding-top: 16px;
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 1.2rem;
   font-weight: 600;
 }
 .demo-caption {
-  font-size: 10px;
+  font-size: 1.2rem;
   text-align: center;
   margin: 20px 0 0;
 }
@@ -681,15 +681,15 @@ header {
 }
 .step > span {
   font-family: Georgia;
-  font-size: 22px;
+  font-size: 1.2rem;
   color: #5f704d;
 }
 .step h3 {
-  font-size: 17px;
+  font-size: 1.2rem;
   margin: 0 0 7px;
 }
 .step p {
-  font-size: 12px;
+  font-size: 1.2rem;
   margin: 0;
 }
 .cta {
@@ -703,10 +703,10 @@ header {
 }
 .cta .eyebrow {
   color: #c1d6ba;
-  font-size: 9px;
+  font-size: 1.2rem;
 }
 .cta h2 {
-  font-size: 40px;
+  font-size: 1.2rem;
   margin: 18px 0 25px;
 }
 .cta-star {
@@ -714,7 +714,7 @@ header {
   right: 70px;
   top: 37px;
   color: #c5d39f;
-  font-size: 190px;
+  font-size: 1.2rem;
   font-family: Georgia;
   line-height: 1;
 }
@@ -729,17 +729,17 @@ footer {
   padding-block: 48px;
 }
 .footer-main p {
-  font-size: 11px;
+  font-size: 1.2rem;
   margin-top: 16px;
 }
 .footer-main > div > b {
   display: block;
-  font-size: 11px;
+  font-size: 1.2rem;
   margin: 7px 0 20px;
 }
 .footer-main > div > a:not(.brand) {
   display: block;
-  font-size: 11px;
+  font-size: 1.2rem;
   color: #52614f;
   margin-bottom: 12px;
 }
@@ -748,14 +748,14 @@ footer {
   padding: 8px 0 0 30px;
 }
 .footer-message > span {
-  font-size: 9px;
+  font-size: 1.2rem;
   letter-spacing: 1.5px;
   color: var(--muted);
 }
 .footer-message > div {
-  font-size: 22px;
+  font-size: 1.2rem;
   line-height: 1.5;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.02em;
   margin-top: 14px;
 }
 .footer-bottom {
@@ -763,7 +763,7 @@ footer {
   display: flex;
   justify-content: space-between;
   padding-block: 22px;
-  font-size: 9px;
+  font-size: 1.2rem;
   color: #52614f;
   gap: 20px;
 }
@@ -809,7 +809,7 @@ footer {
   color: #62705a;
 }
 .empty p {
-  font-size: 13px;
+  font-size: 1.2rem;
   margin: 15px 0 0;
 }
 .alert {
@@ -818,7 +818,7 @@ footer {
   border-radius: 6px;
   color: #9a3d2b;
   padding: 14px;
-  font-size: 13px;
+  font-size: 1.2rem;
   margin: 18px 0;
   line-height: 1.6;
 }
@@ -835,11 +835,11 @@ footer {
   top: 35px;
 }
 .auth-story h1 {
-  font-size: 50px;
+  font-size: 1.2rem;
   margin-top: 20px;
 }
 .auth-story > p {
-  font-size: 14px;
+  font-size: 1.2rem;
   max-width: 370px;
 }
 .auth-illustration {
@@ -858,21 +858,21 @@ footer {
 .auth-illustration span {
   font-family: Georgia;
   font-style: italic;
-  font-size: 23px;
+  font-size: 1.2rem;
 }
 .auth-form {
   padding: 35px;
 }
 .auth-form h2 {
-  font-size: 27px;
+  font-size: 1.2rem;
   margin-top: 12px;
 }
 .auth-form > p {
-  font-size: 13px;
+  font-size: 1.2rem;
 }
 .auth-switch {
   text-align: center;
-  font-size: 12px;
+  font-size: 1.2rem;
   margin-top: 25px;
 }
 .auth-switch a {
@@ -883,7 +883,7 @@ form label {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  font-size: 12px;
+  font-size: 1.2rem;
   font-weight: 500;
   margin-bottom: 19px;
 }
@@ -896,7 +896,7 @@ textarea {
   padding: 13px 14px;
   background: #fff;
   color: #233e38;
-  font-size: 13px;
+  font-size: 1.2rem;
 }
 textarea {
   min-height: 110px;
@@ -910,7 +910,7 @@ form .checkbox {
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
-  font-size: 10px;
+  font-size: 1.2rem;
 }
 .checkbox input {
   width: 15px;
@@ -933,7 +933,7 @@ form .checkbox {
   border-radius: 4px;
   background: none;
   text-transform: capitalize;
-  font-size: 11px;
+  font-size: 1.2rem;
   color: var(--muted);
 }
 .role-toggle button.selected {
@@ -943,12 +943,12 @@ form .checkbox {
 .forgot {
   display: block;
   text-align: right;
-  font-size: 11px;
+  font-size: 1.2rem;
   color: var(--green);
   margin: 0 0 20px;
 }
 .dev-note {
-  font-size: 10px;
+  font-size: 1.2rem;
   line-height: 1.8;
   border-top: 1px solid var(--line);
   margin-top: 25px;
@@ -967,7 +967,7 @@ form .checkbox {
   min-width: 0;
 }
 .muted {
-  font-size: 12px;
+  font-size: 1.2rem;
 }
 @media (max-width: 1050px) {
   .container {
@@ -983,8 +983,8 @@ form .checkbox {
     gap: 25px;
   }
   .hero h1 {
-    font-size: 49px;
-    letter-spacing: -2px;
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
   }
   .hero-art {
     min-height: 430px;
@@ -1011,10 +1011,10 @@ form .checkbox {
     padding-left: 20px;
   }
   .footer-message > div {
-    font-size: 19px;
+    font-size: 1.2rem;
   }
   .belief-bar span {
-    font-size: 9px;
+    font-size: 1.2rem;
     gap: 5px;
   }
 }
@@ -1023,7 +1023,7 @@ form .checkbox {
     width: calc(100% - 36px);
   }
   .announcement {
-    font-size: 9px;
+    font-size: 1.2rem;
   }
   .announcement a {
     margin-left: 8px;
@@ -1033,7 +1033,7 @@ form .checkbox {
     gap: 8px;
   }
   .brand {
-    font-size: 21px;
+    font-size: 1.2rem;
   }
   .brand-icon {
     width: 31px;
@@ -1044,12 +1044,12 @@ form .checkbox {
     gap: 8px;
   }
   .header-actions .small {
-    font-size: 10px;
+    font-size: 1.2rem;
     padding: 10px;
     gap: 5px;
   }
   .login-link {
-    font-size: 11px;
+    font-size: 1.2rem;
   }
   .header-actions .icon {
     padding: 0;
@@ -1079,15 +1079,15 @@ form .checkbox {
     gap: 30px;
   }
   .hero h1 {
-    font-size: clamp(40px, 9vw, 57px);
-    letter-spacing: -2px;
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
   }
   .hero > div > p {
     max-width: 100%;
-    font-size: 13px;
+    font-size: 1.2rem;
   }
   .hero .eyebrow {
-    font-size: 8px;
+    font-size: 1.2rem;
   }
   .hero-search {
     max-width: 100%;
@@ -1106,7 +1106,7 @@ form .checkbox {
     height: 380px;
   }
   .art-title {
-    font-size: 27px;
+    font-size: 1.2rem;
   }
   .float-one {
     left: -5px;
@@ -1118,7 +1118,7 @@ form .checkbox {
     padding: 12px;
   }
   .float-card b {
-    font-size: 10px;
+    font-size: 1.2rem;
   }
   .belief-bar .container {
     display: grid;
@@ -1127,7 +1127,7 @@ form .checkbox {
     padding-block: 20px;
   }
   .belief-bar span {
-    font-size: 9px;
+    font-size: 1.2rem;
   }
   .section {
     padding-block: 45px;
@@ -1138,15 +1138,15 @@ form .checkbox {
   }
   .section-heading h2,
   h2 {
-    font-size: 29px;
+    font-size: 1.2rem;
   }
   .section-heading > .text-link {
-    font-size: 10px;
+    font-size: 1.2rem;
     flex-shrink: 0;
     margin-top: 22px;
   }
   .section-heading .eyebrow {
-    font-size: 8px;
+    font-size: 1.2rem;
   }
   .subject-grid {
     grid-template-columns: 1fr 1fr;
@@ -1159,7 +1159,7 @@ form .checkbox {
     margin-bottom: 22px;
   }
   .subject-card h3 {
-    font-size: 16px;
+    font-size: 1.2rem;
   }
   .tutor-grid,
   .resource-grid {
@@ -1171,7 +1171,7 @@ form .checkbox {
   }
   .tutor-bio {
     min-height: 0;
-    font-size: 12px;
+    font-size: 1.2rem;
   }
   .tutor-section .section-heading > div:last-child:not(:first-child) {
     display: none;
@@ -1185,18 +1185,18 @@ form .checkbox {
     margin-bottom: 45px;
   }
   .cta h2 {
-    font-size: 30px;
+    font-size: 1.2rem;
     position: relative;
     z-index: 1;
   }
   .cta-star {
     right: -30px;
-    font-size: 170px;
+    font-size: 1.2rem;
     top: 60px;
     opacity: 0.2;
   }
   .cta .eyebrow {
-    font-size: 7px;
+    font-size: 1.2rem;
   }
   .footer-main {
     grid-template-columns: 1fr 1fr;
@@ -1208,7 +1208,7 @@ form .checkbox {
     padding: 0;
   }
   .footer-message > div {
-    font-size: 19px;
+    font-size: 1.2rem;
   }
   .footer-bottom {
     flex-direction: column;
@@ -1222,7 +1222,7 @@ form .checkbox {
     padding-block: 38px 50px;
   }
   .page h1 {
-    font-size: 37px;
+    font-size: 1.2rem;
   }
   .auth-page {
     grid-template-columns: 1fr;
@@ -1234,7 +1234,7 @@ form .checkbox {
     padding: 0;
   }
   .auth-story h1 {
-    font-size: 36px;
+    font-size: 1.2rem;
   }
   .auth-story > p,
   .auth-illustration {
@@ -1279,7 +1279,7 @@ textarea {
 }
 .field-error {
   color: #9a3d2b;
-  font-size: 12px;
+  font-size: 1.2rem;
 }
 .success {
   border: 1px solid #b8d3c0;
@@ -1348,7 +1348,7 @@ nav a.active {
     min-height: 28px;
   }
   .auth-story h1 {
-    font-size: 36px;
+    font-size: 1.2rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1374,7 +1374,7 @@ nav a.active {
 .filter-row label { min-width: 180px; }
 .profile-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 25px; margin-top: 25px; align-items: start; }
 .avatar-photo { object-fit: cover; }
-.tutor-title h2 { font-size: 18px; margin-bottom: 7px; }
+.tutor-title h2 { font-size: 1.2rem; margin-bottom: 7px; }
 .tutor-card p, .list-item, .account-state { overflow-wrap: anywhere; }
 .list-item { border-bottom: 1px solid var(--line); padding: 16px 0; }
 .portal { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; padding-block: 40px 70px; align-items: start; }
@@ -1386,7 +1386,7 @@ nav a.active {
 .sidebar nav a.active { background: #e8efdf; color: var(--green); }
 .portal-main { min-width: 0; }
 .portal-main > .container { width: 100%; padding: 0; }
-.portal-main h1 { font-size: 38px; margin-bottom: 22px; }
+.portal-main h1 { font-size: 1.2rem; margin-bottom: 22px; }
 .portal-main p { line-height: 1.8; }
 .portal-main .panel { min-width: 0; }
 .portal-main select[multiple] { min-height: 110px; }
@@ -1394,22 +1394,47 @@ nav a.active {
 .management-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .table-wrap { overflow-x: auto; }
 .table-wrap table { width: 100%; min-width: 640px; border-collapse: collapse; text-align: left; }
-.table-wrap caption { text-align: left; padding-bottom: 20px; font-size: 20px; }
+.table-wrap caption { text-align: left; padding-bottom: 20px; font-size: 1.2rem; }
 .table-wrap th, .table-wrap td { padding: 15px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table-wrap td small { display: block; margin-top: 6px; }
 .identity-dialog { width: min(520px, calc(100% - 30px)); max-height: calc(100dvh - 40px); overflow: auto; color: #233e38; border: 1px solid var(--line); }
 .identity-dialog::backdrop { background: #173f3577; }
 .identity-dialog h2 { margin-top: 25px; }
 .captcha-check { margin-block: 15px; max-width: 100%; }
-.captcha-check .muted { font-size: 11px; line-height: 1.6; }
+.captcha-check .muted { font-size: 1.2rem; line-height: 1.6; }
 @media (max-width: 1050px) { .portal { grid-template-columns: 185px minmax(0, 1fr); gap: 22px; } }
 @media (max-width: 760px) {
   .profile-grid, .portal, .management-grid { grid-template-columns: 1fr; }
   .portal { padding-top: 25px; }
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
-  .sidebar nav a { padding: 10px 7px; font-size: 12px; }
-  .portal-main h1 { font-size: 34px; }
+  .sidebar nav a { padding: 10px 7px; font-size: 1.2rem; }
+  .portal-main h1 { font-size: 1.2rem; }
   .search-toolbar { flex-wrap: wrap; }
   .search-toolbar input { flex-basis: calc(100% - 50px); }
 }
 .portal .spaced, .row-actions.spaced, button.spaced { margin-top: 24px; }
+
+/* Teacher feedback: body copy 1.3em; other text 1.2em relative to the
+   browser base. rem prevents repeated multiplication in nested components. */
+body { font-size: 1.3em; line-height: 1.6; }
+body :where(*) { font-size: 1.2rem; }
+body p, body p :where(a, span, strong, b, em) { font-size: 1.3rem !important; }
+.header-inner { min-height: 92px; height: auto; padding-block: 18px; flex-wrap: wrap; }
+.header-inner nav, .header-actions { flex-wrap: wrap; }
+.btn { white-space: normal; overflow-wrap: anywhere; }
+.panel, .tutor-content, .portal-main, .footer-grid > *, .auth-page > * { min-width: 0; }
+body { overflow-wrap: anywhere; }
+
+/* Keep the larger copy from colliding with the compact reference layout. */
+.popular, .footer-bottom > div { flex-wrap: wrap; }
+.popular a, .footer-bottom a, .step > span { white-space: nowrap; flex-shrink: 0; }
+.mini-stack { flex-shrink: 0; }
+.mini-stack b { display: grid; place-items: center; min-width: 35px; height: 35px; }
+.hero-art { flex-direction: column; gap: 16px; padding-block: 20px; }
+.art-top { height: auto; min-height: 430px; transform: none; }
+.art-book { height: auto; min-height: 200px; transform: none; }
+.float-card { position: relative; inset: auto; transform: none; max-width: 100%; }
+@media (max-width: 600px) {
+  .subject-grid, .footer-main { grid-template-columns: 1fr; }
+  .section-heading { flex-wrap: wrap; gap: 18px; }
+}
