@@ -8,7 +8,8 @@
       "integration/ST-70-student-release": false,
       "feature/ST-109-admin-controls": false,
       "feature/ST-110-tutor-profiles": false,
-      "feature/ST-111-profile-photos": false
+      "feature/ST-111-profile-photos": false,
+      "feature/ST-112-tutor-availability": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
