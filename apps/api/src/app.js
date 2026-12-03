@@ -1,4 +1,5 @@
 import express from 'express';
+import {mountStudentActivationRoutes} from './student-activation-routes.js';
 import { mountProfileRoutes } from './profile-http-routes.js';
 import { mountAvailabilityRoutes } from './availability-http-routes.js';
 import { mountAdminRoutes } from './admin-http-routes.js';
@@ -37,6 +38,7 @@ export function createApp(db, {
   allowedOrigin,
   adminIntegration,
   profileIntegration = false,
+  studentActivationIntegration,
   availabilityIntegration = false
 } = {}) {
   const app = express();
@@ -88,6 +90,7 @@ export function createApp(db, {
   app.get('/api/auth/me', currentSessionHandler(lookupSession, { allowAdmin: Boolean(startLoginOtp && verifyLoginOtp) }));
   if (adminIntegration) mountAdminRoutes(app, { ...adminIntegration, allowedOrigin, checkRateLimit });
 
+  if (studentActivationIntegration) mountStudentActivationRoutes(app,{service:studentActivationIntegration,allowedOrigin,checkRateLimit});
   if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
   if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
