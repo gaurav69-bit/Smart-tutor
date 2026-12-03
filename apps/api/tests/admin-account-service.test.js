@@ -24,7 +24,13 @@ test('ST-109 admin service enforces role, recent authentication and audited tran
     await assert.rejects(change(admin, 'suspended', 'test'), { code: 'FORBIDDEN' });
     await assert.rejects(change(unverified, 'active'), { code: 'INVALID_TRANSITION' });
     await assert.rejects(change(rejected, 'rejected', ' '), { code: 'VALIDATION_ERROR' });
+    await db('otp_challenges').insert([
+      { user_id: rejected, purpose: 'login:reject', challenge_hash: 'b'.repeat(64), expires_at: new Date(Date.now()+60000) },
+      { user_id: tutor, purpose: 'login:suspend', challenge_hash: 'c'.repeat(64), expires_at: new Date(Date.now()+60000) },
+      { user_id: tutor, purpose: 'other', challenge_hash: 'd'.repeat(64), expires_at: new Date(Date.now()+60000) }
+    ]);
     await change(rejected, 'rejected', 'Incomplete qualifications');
+    assert.ok((await db('otp_challenges').where({ user_id: rejected }).first()).consumed_at);
     await change(tutor, 'active');
     assert.equal((await service.listUsers('admin-stale')).find(u => u.id === tutor).status, 'active');
     await db('sessions').insert({ id: 'a'.repeat(64), user_id: tutor, expires_at: new Date(Date.now() + 60000) });
@@ -32,6 +38,8 @@ test('ST-109 admin service enforces role, recent authentication and audited tran
     assert.ok((await db('sessions').where({ user_id: tutor }).first()).revoked_at);
     await change(tutor, 'active');
     assert.ok((await db('sessions').where({ user_id: tutor }).first()).revoked_at);
+    assert.ok((await db('otp_challenges').where({ user_id: tutor, purpose: 'login:suspend' }).first()).consumed_at);
+    assert.equal((await db('otp_challenges').where({ user_id: tutor, purpose: 'other' }).first()).consumed_at, null);
     const events = await db('account_status_events').where({ user_id: tutor }).orderBy('id');
     assert.deepEqual(events.map(e => e.new_status), ['approved', 'suspended', 'approved']);
     assert.equal(events[1].reason, 'Policy review');
