@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import knex from 'knex';
+import { createDatabaseConnection } from '../src/database-connection.js';
 import { createApp } from '../src/app.js';
 import { createAccount, createSession, setAccountApproval } from '../src/account-store.js';
 import { createAuthPersistenceAdapters } from '../src/auth-persistence-adapters.js';
@@ -10,8 +11,7 @@ import { migrateMySQL } from '../src/mysql-migrations.js';
 import { processPendingOutbox } from '../src/outbox-dispatcher.js';
 import { createPasswordResetAdapter } from '../src/password-reset-adapter.js';
 
-test('password recovery works through Express and disposable SQLite', async t => {
-  const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+async function exercise(t, db) {
   t.after(() => db.destroy());
   await migrateMySQL(db);
   const email = 'recovery@example.test';
@@ -41,7 +41,7 @@ test('password recovery works through Express and disposable SQLite', async t =>
   assert.deepEqual(await unknown.json(), await issued.json());
   assert.equal((await post('forgot', { email })).status, 200);
   const messages = [];
-  const dispatch = () => processPendingOutbox(db, { send: async message => {
+  const dispatch = () => processPendingOutbox(db, { recipient: email, send: async message => {
     messages.push(message);
     return { messageId: 'synthetic-receipt' };
   } });
@@ -58,9 +58,23 @@ test('password recovery works through Express and disposable SQLite', async t =>
   const invalid = await post('reset', { token, password: 'short' });
   assert.equal(invalid.status, 400);
   assert.ok((await invalid.json()).error.details.password);
-  assert.equal((await post('reset', { token, password })).status, 200);
+  const attempts = await Promise.all([
+    post('reset', { token, password }),
+    post('reset', { token, password })
+  ]);
+  assert.deepEqual(attempts.map(response => response.status).sort(), [200, 400]);
   assert.equal((await post('reset', { token, password })).status, 400);
   assert.equal(await sessions.authenticatePassword(email, oldPassword), null);
   assert.ok(await sessions.authenticatePassword(email, password));
   assert.ok((await sessions.lookupSession('a'.repeat(64))).revokedAt);
+}
+
+test('password recovery works through Express and disposable SQLite', async t => {
+  await exercise(t, knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true }));
+});
+
+test('password recovery with concurrent requests on disposable MySQL', { skip: process.env.TEST_MYSQL !== '1' }, async t => {
+  if (process.env.DB_CLIENT !== 'mysql2' || process.env.DB_NAME !== 'smarttutor_test' ||
+      process.env.DB_HOST !== '127.0.0.1') throw new Error('Disposable local MySQL database required');
+  await exercise(t, createDatabaseConnection());
 });
