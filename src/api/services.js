@@ -17,6 +17,11 @@ const messages = {
   429: "Too many requests. Please wait before trying again.",
   503: "This service is temporarily unavailable. Please try again later.",
 };
+const codedMessages = {
+  CAPTCHA_INVALID: "Security check was not accepted. Complete the Cloudflare check again and retry.",
+  CAPTCHA_UNAVAILABLE: "Security check is temporarily unavailable. Please retry later.",
+  INVALID_INVITATION: "Invitation not accepted. Use the exact invited email address and the complete link from your email. The invitation may be expired or already used.",
+};
 export async function serviceRequest(
   path,
   { method = "GET", body, signal, status = 200 } = {},
@@ -77,9 +82,10 @@ export async function serviceRequest(
       if (typeof data?.error?.details?.[key] === "string")
         details[key] = "Please check this field.";
     throw new AccountError(
-      messages[response.status] || "The request failed. Please try again.",
+      (Object.hasOwn(codedMessages, data?.error?.code) ? codedMessages[data.error.code] : null) || messages[response.status] || "The request failed. Please try again.",
       response.status,
       details,
+      data?.error?.code,
     );
   }
   if (response.status !== status)
