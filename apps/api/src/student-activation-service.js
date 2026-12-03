@@ -41,7 +41,7 @@ export function createStudentActivationService(db,{authenticateAdmin,appOrigin,c
   issue:(context,id)=>manage(context,id,true),
   cancel:(context,id)=>manage(context,id,false),
   async accept(input){
-   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['token','password','terms'].includes(k))||input.terms!==true||typeof input.password!=='string'||input.password.length<8||input.password.length>128||typeof input.token!=='string'||!/^[a-f0-9]{64}$/.test(input.token))throw fail('VALIDATION_ERROR');
+   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['token','password','terms'].includes(k))||input.terms!==true||typeof input.password!=='string'||input.password.length<10||input.password.length>128||typeof input.token!=='string'||!/^[a-f0-9]{64}$/.test(input.token))throw fail('VALIDATION_ERROR');
    const tokenHash=hashVerificationToken(input.token);
    const candidate=await db('auth_tokens').where({token_hash:tokenHash,purpose}).first('user_id');
    if(!candidate)throw fail('VALIDATION_ERROR');
