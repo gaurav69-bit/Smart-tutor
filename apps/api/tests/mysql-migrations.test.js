@@ -24,10 +24,10 @@ test('Migration creates required tables', async () => {
       await db.schema.hasTable('schema_migrations'),
       true
     );
-    assert.deepEqual(result, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '009_admin_invitations']);
+    assert.deepEqual(result, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations']);
     assert.equal(await db.schema.hasColumn('users', 'approval_status'), true);
     assert.equal(await db.schema.hasColumn('users', 'email_verified_at'), true);
-    for (const table of ['account_profiles', 'account_secrets', 'email_verifications', 'sessions', 'auth_tokens', 'email_outbox', 'otp_challenges', 'email_delivery_attempts', 'account_status_events', 'student_enrolments']) {
+    for (const table of ['account_profiles', 'account_secrets', 'email_verifications', 'sessions', 'auth_tokens', 'email_outbox', 'otp_challenges', 'email_delivery_attempts', 'account_status_events', 'student_enrolments', 'subjects', 'profile_subjects', 'profile_settings']) {
       assert.equal(await db.schema.hasTable(table), true);
     }
 

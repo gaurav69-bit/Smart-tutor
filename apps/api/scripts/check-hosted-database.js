@@ -7,7 +7,7 @@ import { registerWithVerificationOutbox } from '../src/registration-outbox.js';
 const expectedMigrations = [
   '001_initial_schema', '002_account_identity_and_outbox',
   '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits',
-  '005_admin_account_audit', '006_student_enrolment', '009_admin_invitations'
+  '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations'
 ];
 const schema = {
   users: ['id', 'email', 'role', 'approval_status', 'email_verified_at'],
@@ -19,6 +19,9 @@ const schema = {
   account_registration_details: ['username', 'date_of_birth', 'terms_version', 'terms_accepted_at'],
   account_status_events: ['id', 'user_id', 'actor_id', 'previous_status', 'new_status', 'reason', 'created_at'],
   student_enrolments: ['user_id', 'actor_id', 'username', 'date_of_birth', 'address', 'subject_ids', 'created_at'],
+  subjects: ['id', 'name'], profile_subjects: ['user_id', 'subject_id'],
+  profile_settings: ['user_id', 'timezone', 'qualifications', 'address'],
+  profile_photos: ['user_id', 'image_data', 'mime_type', 'byte_length', 'updated_at'],
   auth_request_limits: ['key_hash'], admin_invitations: ['email', 'token_hash', 'bootstrap_slot', 'expires_at', 'used_at'], schema_migrations: ['name']
 };
 const count = async (db, table, where) => Number((await db(table).where(where).count({ n: '*' }).first()).n);

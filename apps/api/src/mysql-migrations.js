@@ -156,6 +156,53 @@ const migrations = [
     }
   },
   {
+    name: '007_tutor_profiles_and_subjects',
+    tables: ['subjects', 'profile_subjects', 'profile_settings'],
+    async up(db) {
+      await db.schema.createTable('subjects', table => {
+        table.increments('id').primary();
+        table.string('name', 100).notNullable().unique();
+      });
+      await db.schema.createTable('profile_subjects', table => {
+        table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+        table.integer('subject_id').unsigned().notNullable().references('id').inTable('subjects');
+        table.primary(['user_id', 'subject_id']);
+        table.index(['subject_id', 'user_id']);
+      });
+      await db.schema.createTable('profile_settings', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.string('timezone', 100).notNullable();
+        table.text('qualifications').nullable();
+        table.string('address', 300).nullable();
+      });
+      // Preserve legacy registration subjects rather than inventing a catalogue.
+      const rows = await db('account_registration_details').select('user_id', 'subject').orderBy('user_id');
+      for (const row of rows) {
+        const name = row.subject.trim();
+        if (!name) continue;
+        let subject = await db('subjects').where({ name }).first('id');
+        if (!subject) {
+          const [id] = await db('subjects').insert({ name });
+          subject = { id };
+        }
+        await db('profile_subjects').insert({ user_id: row.user_id, subject_id: subject.id });
+      }
+    }
+  },
+  {
+    name: '008_profile_photos',
+    tables: ['profile_photos'],
+    async up(db) {
+      await db.schema.createTable('profile_photos', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.specificType('image_data', 'MEDIUMBLOB').notNullable();
+        table.string('mime_type', 40).notNullable();
+        table.integer('byte_length').unsigned().notNullable();
+        table.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+      });
+    }
+  },
+  {
     name: '009_admin_invitations',
     tables: ['admin_invitations'],
     async up(db) {
