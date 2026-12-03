@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import knex from 'knex';
+import sharp from 'sharp';
+import {createApp} from '../src/app.js';
+import {migrateMySQL} from '../src/mysql-migrations.js';
+import {createDatabaseConnection} from '../src/database-connection.js';
+import {createAdminAuthAdapter} from '../src/admin-auth-adapter.js';
+import {createAdminAccountService} from '../src/admin-account-service.js';
+import {validateSubjectIds} from '../src/tutor-profile-service.js';
+import {createSessionToken,SESSION_COOKIE_NAME} from '../src/auth/session-token.js';
+import {hashPassword} from '../src/auth/password.js';
+async function exercise(db){
+ const origin='https://smarttutor.example.test';
+ const add=async(role,status)=>{
+  const [id]=await db('users').insert({name:'ST113 '+role,email:'st113-'+role+'@example.test',role,approval_status:status,email_verified_at:new Date()});
+  const s=createSessionToken();await db('sessions').insert({id:s.tokenHash,user_id:id,expires_at:new Date(s.expiresAt)});
+  return {id,cookie:SESSION_COOKIE_NAME+'='+s.token};
+ };
+ const admin=await add('admin','approved'),tutor=await add('tutor','pending');
+ const password='Synthetic-ST113-password';
+ await db('account_secrets').insert({user_id:admin.id,password_hash:await hashPassword(password)});
+ const [subject]=await db('subjects').insert({name:'ST113 synthetic subject'});
+ const auth=createAdminAuthAdapter(db);
+ const service=createAdminAccountService(db,{authenticateAdmin:auth.authenticateAdmin,validateSubjects:validateSubjectIds});
+ const server=createApp(db,{allowedOrigin:origin,checkRateLimit:async()=>true,adminIntegration:{service,confirmAdminPassword:auth.confirmAdminPassword},profileIntegration:true,availabilityIntegration:true}).listen(0,'127.0.0.1');
+ try{
+  await once(server,'listening');const base='http://127.0.0.1:'+server.address().port+'/api';
+  const request=(path,method='GET',cookie='',body)=>fetch(base+path,{method,headers:{origin,cookie,...(body===undefined||body instanceof FormData?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:body instanceof FormData?body:JSON.stringify(body)})});
+  const status=(value)=>request('/admin/users/'+tutor.id,'PATCH',admin.cookie,{status:value,reason:'Synthetic integration check'});
+  const detail='/tutors/'+tutor.id,photo='/users/'+tutor.id+'/photo',range='?'+new URLSearchParams({starts_at:'2026-12-09T00:00:00Z',ends_at:'2026-12-12T00:00:00Z'});
+  const available=detail+'/availability'+range;
+  assert.equal((await request(detail)).status,404);
+  assert.equal((await status('active')).status,428);
+  assert.equal((await request('/auth/reauth','POST',admin.cookie,{password})).status,200);
+  assert.equal((await status('active')).status,200);
+  assert.equal((await request('/profile','PATCH',tutor.cookie,{name:'ST113 Visible Tutor',bio:'Integration',timezone:'Australia/Sydney',subjects:[subject],qualifications:'Synthetic'})).status,200);
+  const png=await sharp({create:{width:16,height:16,channels:3,background:'blue'}}).png().toBuffer();
+  const form=new FormData();form.append('file',new Blob([png],{type:'image/png'}),'test.png');
+  assert.equal((await request('/profile/photo','POST',tutor.cookie,form)).status,200);
+  assert.equal((await request('/profile/availability/availability','POST',tutor.cookie,{starts_at:'2026-12-10T10:00:00+11:00',ends_at:'2026-12-10T11:00:00+11:00'})).status,201);
+  assert.equal((await request(photo)).status,200);
+  assert.equal((await (await request(available)).json()).length,1);
+  assert.ok((await (await request('/tutors?subject='+subject)).json()).some(x=>x.id===tutor.id&&x.photo===true));
+  assert.equal((await status('suspended')).status,200);
+  for(const p of [detail,photo,available])assert.equal((await request(p)).status,404);
+  assert.equal((await request('/profile','GET',tutor.cookie)).status,403);
+  assert.equal((await status('active')).status,200);
+  assert.equal((await request(photo)).status,200);
+  assert.equal((await (await request(available)).json()).length,1);
+  assert.equal((await request('/profile','GET',tutor.cookie)).status,403);
+  const input={name:'ST113 Pending',email:'st113-pending@example.test',username:'st113_pending',dob:'2000-01-01',address:'Synthetic',subjects:[subject]};
+  assert.equal((await request('/admin/students','POST',admin.cookie,{...input,subjects:[999999]})).status,400);
+  assert.equal((await request('/admin/students','POST',admin.cookie,input)).status,201);
+  assert.equal((await db('users').where({email:input.email}).first()).approval_status,'pending');
+ }finally{await new Promise(resolve=>server.close(resolve));}
+}
+test('ST-113 cross-feature admin profile photo availability on SQLite',async()=>{const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});try{await migrateMySQL(db);await exercise(db);}finally{await db.destroy();}});
+test('ST-113 cross-feature on disposable MySQL',{skip:process.env.TEST_MYSQL!=='1'},async()=>{if(process.env.DB_CLIENT!=='mysql2'||process.env.DB_NAME!=='smarttutor_test'||process.env.DB_HOST!=='127.0.0.1')throw Error('Disposable MySQL only');const db=createDatabaseConnection();try{await migrateMySQL(db);await exercise(db);}finally{await db.destroy();}});
