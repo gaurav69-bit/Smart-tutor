@@ -72,14 +72,16 @@ export function createAdminAccountService(db, { authenticateAdmin, validateSubje
         await authorize(trx, context, false);
         const rows = await trx('users')
           .leftJoin('account_registration_details', 'users.id', 'account_registration_details.user_id')
-          .select('users.id', 'users.name', 'users.email', 'users.role',
+          .leftJoin('student_enrolments', 'users.id', 'student_enrolments.user_id')
+          .select('student_enrolments.user_id as enrolment_id', 'users.id', 'users.name', 'users.email', 'users.role',
             'users.approval_status', 'users.email_verified_at',
             'account_registration_details.qualifications')
           .orderBy('users.id');
         return rows.map(row => ({
           id: row.id, name: row.name, email: row.email, role: row.role,
           status: publicStatus(row.approval_status), verified: row.email_verified_at != null,
-          qualifications: row.role === 'tutor' ? row.qualifications : null
+          qualifications: row.role === 'tutor' ? row.qualifications : null,
+          ...(row.enrolment_id != null ? {enrolled:true} : {})
         }));
       });
     },
