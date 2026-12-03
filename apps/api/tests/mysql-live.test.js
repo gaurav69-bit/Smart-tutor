@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../src/app.js';
+import { createAdminAccountService } from '../src/admin-account-service.js';
 import { createDatabaseConnection } from '../src/database-connection.js';
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { createAuthPersistenceAdapters } from '../src/auth-persistence-adapters.js';
@@ -160,6 +161,37 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
       send: async () => ({ messageId: 'synthetic-registration-accepted' })
     })).sent, 1);
     assert.equal((await getPendingEmails(db)).length, 0);
+    // ST-109: isolated persistence with synthetic trusted administrator context.
+    const [admin] = await db('users').insert({ name: 'Synthetic Admin', email: 'st109-admin@example.test', role: 'admin', approval_status: 'approved', email_verified_at: new Date() });
+    const service = createAdminAccountService(db, {
+      authenticateAdmin: async (_trx, context) => context === 'synthetic-admin' ? { id: admin, recent: true } : null,
+      validateSubjects: async (_trx, ids) => ids.every(id => id === 1)
+    });
+    const input = { name: 'Synthetic Enrolment', email: 'st109-student@example.test', username: 'st109_student', dob: '2000-02-29', address: 'Synthetic address', subjects: [1] };
+    await assert.rejects(service.enrolStudent('untrusted', input), { code: 'FORBIDDEN' });
+    const races = await Promise.allSettled([
+      service.enrolStudent('synthetic-admin', input),
+      service.enrolStudent('synthetic-admin', { ...input, email: input.email.toUpperCase() })
+    ]);
+    assert.equal(races.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(races.filter(r => r.status === 'rejected' && r.reason.code === 'DUPLICATE_EMAIL').length, 1);
+    const pending = await db('users').where({ email: input.email }).first();
+    assert.equal(pending.approval_status, 'pending');
+    assert.equal(pending.email_verified_at, null);
+    assert.equal((await db('student_enrolments').where({ user_id: pending.id }).first()).actor_id, admin);
+    for (const table of ['account_secrets', 'account_registration_details', 'sessions', 'auth_tokens', 'email_outbox']) {
+      assert.equal(await db(table).where({ user_id: pending.id }).first(), undefined);
+    }
+    await assert.rejects(service.enrolStudent('synthetic-admin', { ...input, email: 'st109-duplicate@example.test' }), { code: 'DUPLICATE_USERNAME' });
+    assert.equal(await db('users').where({ email: 'st109-duplicate@example.test' }).first(), undefined);
+    await assert.rejects(service.changeStatus('synthetic-admin', pending.id, { status: 'active' }), { code: 'INVALID_TRANSITION' });
+    await service.changeStatus('synthetic-admin', integrated.id, { status: 'suspended', reason: 'Synthetic audit check' });
+    assert.equal((await db('users').where({ id: integrated.id }).first()).approval_status, 'suspended');
+    assert.equal((await db('account_status_events').where({ user_id: integrated.id }).first()).reason, 'Synthetic audit check');
+    await service.changeStatus('synthetic-admin', integrated.id, { status: 'active' });
+    assert.equal((await db('users').where({ id: integrated.id }).first()).approval_status, 'approved');
+    assert.ok((await auth.lookupSession(sessionHash)).revokedAt != null);
+    assert.deepEqual(await migrateMySQL(db), []);
   } finally {
     await db.destroy();
   }
