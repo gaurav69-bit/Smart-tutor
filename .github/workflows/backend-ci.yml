@@ -113,3 +113,4 @@ jobs:
           node --test --test-name-pattern "disposable MySQL" tests/availability-http.test.js
           node --test --test-name-pattern "disposable MySQL" tests/username-reservation.test.js
           node --test --test-name-pattern "disposable MySQL" tests/student-activation.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/student-activation-issuer.test.js
