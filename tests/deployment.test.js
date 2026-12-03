@@ -1,4 +1,5 @@
 import express from '../apps/api/node_modules/express/index.js';
+import { parse as parseUrl } from 'node:url';
 import { normalizeVercelRequest } from '../api/request-routing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,6 +63,9 @@ test('Vercel rewrite query never shadows the Express directory query', async t =
   const server = createServer((req, res) => {
     // Reproduce the helpers attached to a Vercel Node request before Express.
     req.query = { __route: 'tutors', internalHelper: 'must-not-reach-application' };
+    req._parsedUrl = parseUrl(req.url);
+    req._parsedUrl._raw = req.url;
+    req._parsedUrl.query = '__route=tutors';
     normalizeVercelRequest(req);
     app(req, res);
   }).listen(0, '127.0.0.1');
