@@ -1,4 +1,5 @@
 import express from 'express';
+import { mountAvailabilityRoutes } from './availability-http-routes.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
 import { resendVerificationHandler } from './auth/verification-resend-handler.js';
@@ -17,7 +18,8 @@ export function createApp(db, {
   revokeSession,
   lookupSession,
   checkRateLimit,
-  allowedOrigin
+  allowedOrigin,
+  availabilityIntegration = false
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -70,6 +72,8 @@ export function createApp(db, {
   app.post('/api/auth/login', loginHandler({ authenticatePassword, persistSession }));
   app.post('/api/auth/logout', logoutHandler({ revokeSession }));
   app.get('/api/auth/me', currentSessionHandler(lookupSession));
+
+  if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {
