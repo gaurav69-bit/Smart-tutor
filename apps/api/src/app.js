@@ -1,4 +1,5 @@
 import express from 'express';
+import { issueAdminInvitationHandler, acceptAdminInvitationHandler } from './auth/admin-invitation-handler.js';
 import { adminReauthHandler } from './auth/admin-reauth-handler.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
@@ -15,6 +16,8 @@ export function createApp(db, {
   queueVerificationResend,
   authenticatePassword,
   confirmAdminPassword,
+  inviteAdmin,
+  acceptAdminInvitation,
   persistSession,
   revokeSession,
   lookupSession,
@@ -39,14 +42,14 @@ export function createApp(db, {
     }
   });
 
-  app.use('/api/auth', (_req, res, next) => {
+  app.use(['/api/auth', '/api/admin'], (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
 
   if (typeof checkRateLimit === 'function') {
     if (process.env.VERCEL) app.set('trust proxy', 1);
-    app.use('/api/auth', async (req, res, next) => {
+    app.use(['/api/auth', '/api/admin'], async (req, res, next) => {
       if (req.method !== 'POST') return next();
       // JSON and same-origin checks protect cookie mutations against cross-site forms.
       if (!req.is('application/json') && !req.path.endsWith('/logout')) {
@@ -66,7 +69,11 @@ export function createApp(db, {
     });
   }
 
-  app.post('/api/auth/register', registrationHandler(registerAccount, validateProfileAndConsent));
+  const register = registrationHandler(registerAccount, validateProfileAndConsent);
+  const acceptInvitation = acceptAdminInvitationHandler(acceptAdminInvitation);
+  app.post('/api/auth/register', (req, res, next) => req.body?.role === 'admin' && acceptAdminInvitation
+    ? acceptInvitation(req, res, next) : register(req, res, next));
+  app.post('/api/admin/invites', issueAdminInvitationHandler(inviteAdmin));
   app.post('/api/auth/verify-email', verificationHandler(consumeVerificationToken));
   app.post('/api/auth/resend-verification', resendVerificationHandler(queueVerificationResend));
   app.post('/api/auth/login', loginHandler({ authenticatePassword, persistSession }));
