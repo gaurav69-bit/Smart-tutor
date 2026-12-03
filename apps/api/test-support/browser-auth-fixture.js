@@ -62,7 +62,7 @@ export async function startBrowserAuthFixture(browserOrigin, { week5 = false } =
     let options = week4Options;
     if (week5) {
       const clock = () => Date.now() + clockOffset;
-      options = createWeek5Runtime(db,{APP_URL:browserOrigin,OTP_HASH_SECRET:'isolated-browser-fixture-only-secret',BOOTSTRAP_ADMIN_EMAIL:'st78-admin@example.test'},{send:capture.send,clock});
+      options = createWeek5Runtime(db,{APP_URL:browserOrigin,OTP_HASH_SECRET:'isolated-browser-fixture-only-secret',BOOTSTRAP_ADMIN_EMAIL:'st78-admin@example.test'},{send:capture.send,clock,fixtureMail:true});
       invitations = options;
       await db('subjects').insert({name:'Synthetic mathematics'});
     }
