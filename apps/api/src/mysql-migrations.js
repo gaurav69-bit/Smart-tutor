@@ -123,6 +123,22 @@ const migrations = [
         table.bigInteger('expires_at').notNullable();
       });
     }
+  },
+  {
+    name: '005_admin_account_audit',
+    tables: ['account_status_events'],
+    async up(db) {
+      await db.schema.createTable('account_status_events', table => {
+        table.increments('id').primary();
+        table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+        table.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        table.string('previous_status', 20).notNullable();
+        table.string('new_status', 20).notNullable();
+        table.string('reason', 1000).nullable();
+        table.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+        table.index(['user_id', 'id']);
+      });
+    }
   }
 ];
 
