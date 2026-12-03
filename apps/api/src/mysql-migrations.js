@@ -154,6 +154,20 @@ const migrations = [
         table.timestamp('created_at').notNullable().defaultTo(db.fn.now());
       });
     }
+  },
+  {
+    name: '009_admin_invitations',
+    tables: ['admin_invitations'],
+    async up(db) {
+      await db.schema.createTable('admin_invitations', table => {
+        table.increments('id').primary();
+        table.string('email', 200).notNullable().unique();
+        table.string('token_hash', 64).notNullable().unique();
+        table.string('bootstrap_slot', 20).nullable().unique();
+        table.timestamp('expires_at').notNullable();
+        table.timestamp('used_at').nullable();
+      });
+    }
   }
 ];
 
