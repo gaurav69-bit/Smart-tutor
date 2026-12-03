@@ -19,6 +19,7 @@
       "integration/ST-110-111-profile-http": false,
       "integration/ST-78-week5-service-check": false,
       "feature/ST-109-shared-username-reservation": false,
+      "feature/ST-109-student-activation": false,
       "feature/ST-112-tutor-availability": false,
       "integration/ST-112-availability-http": false
     }
