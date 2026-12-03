@@ -115,6 +115,9 @@ export function createAdminAccountService(db, { authenticateAdmin, validateSubje
         if (next === 'suspended' || next === 'rejected') {
           await trx('sessions').where({ user_id: userId }).whereNull('revoked_at')
             .update({ revoked_at: new Date() });
+          // ST-74 uses login:<handle digest>; preserve historical challenges.
+          await trx('otp_challenges').where({ user_id: userId }).whereLike('purpose', 'login:%')
+            .whereNull('consumed_at').update({ consumed_at: new Date() });
         }
         await trx('account_status_events').insert({
           user_id: userId, actor_id: actorId, previous_status: previous,
