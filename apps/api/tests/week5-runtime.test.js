@@ -13,11 +13,14 @@ test('Week 5 production CAPTCHA configuration fails closed',async()=>{
   assert.throws(()=>createWeek5Runtime(null,{...env,...missing},{send}),/Turnstile/);
  }
  assert.throws(()=>createWeek5Runtime(null,env,{send,fixtureMail:true}),/Fixture mail/);
- const runtime=createWeek5Runtime(null,env,{send,captchaFetch:async()=>({ok:true,status:200,json:async()=>({success:true,hostname:'wrong.example.test',action:'login'})})});
+ const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});
+ try{
+ const runtime=createWeek5Runtime(db,env,{send,captchaFetch:async()=>({ok:true,status:200,json:async()=>({success:true,hostname:'wrong.example.test',action:'login'})})});
  assert.equal(await runtime.verifyCaptcha({token:'synthetic',action:'login'}),'invalid');
- const good=createWeek5Runtime(null,env,{send,captchaFetch:async()=>({ok:true,status:200,json:async()=>({success:true,hostname:env.TURNSTILE_HOSTNAME,action:'login'})})});
+ const good=createWeek5Runtime(db,env,{send,captchaFetch:async()=>({ok:true,status:200,json:async()=>({success:true,hostname:env.TURNSTILE_HOSTNAME,action:'login'})})});
  assert.equal(await good.verifyCaptcha({token:'synthetic',action:'register'}),'invalid');
  assert.equal(await good.verifyCaptcha({token:'synthetic',action:'login'}),'valid');
+ }finally{await db.destroy();}
 });
 test('Week 5 runtime dispatches committed mail and retries failures without fixture drain',async()=>{
  const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});
