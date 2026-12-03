@@ -10,6 +10,8 @@ import {createAdminAuthAdapter} from '../src/admin-auth-adapter.js';
 import {createAdminAccountService} from '../src/admin-account-service.js';
 import {validateSubjectIds} from '../src/tutor-profile-service.js';
 import {createSessionToken,SESSION_COOKIE_NAME} from '../src/auth/session-token.js';
+import {registerWithVerificationOutbox} from '../src/registration-outbox.js';
+import {randomBytes} from 'node:crypto';
 import {hashPassword} from '../src/auth/password.js';
 async function exercise(db){
  const origin='https://smarttutor.example.test';
@@ -22,6 +24,8 @@ async function exercise(db){
  const password='Synthetic-ST113-password';
  await db('account_secrets').insert({user_id:admin.id,password_hash:await hashPassword(password)});
  const [subject]=await db('subjects').insert({name:'ST113 synthetic subject'});
+ const registered=await registerWithVerificationOutbox(db,{account:{name:'ST113 Registered',email:'st113-registered@example.test',role:'student',passwordHash:'synthetic-only'},validatedProfile:{username:'st113_registered',subject:'ST113 synthetic subject',dob:'2000-01-01',address:'Synthetic',terms:true},token:randomBytes(32).toString('hex'),expiresAt:Date.now()+600000,message:{subject:'Synthetic verification',body:'Not delivered'}});
+ assert.equal((await db('profile_subjects').where({user_id:registered.id}).first()).subject_id,subject);
  const auth=createAdminAuthAdapter(db);
  const service=createAdminAccountService(db,{authenticateAdmin:auth.authenticateAdmin,validateSubjects:validateSubjectIds});
  const server=createApp(db,{allowedOrigin:origin,checkRateLimit:async()=>true,adminIntegration:{service,confirmAdminPassword:auth.confirmAdminPassword},profileIntegration:true,availabilityIntegration:true}).listen(0,'127.0.0.1');
@@ -29,7 +33,8 @@ async function exercise(db){
   await once(server,'listening');const base='http://127.0.0.1:'+server.address().port+'/api';
   const request=(path,method='GET',cookie='',body)=>fetch(base+path,{method,headers:{origin,cookie,...(body===undefined||body instanceof FormData?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:body instanceof FormData?body:JSON.stringify(body)})});
   const status=(value)=>request('/admin/users/'+tutor.id,'PATCH',admin.cookie,{status:value,reason:'Synthetic integration check'});
-  const detail='/tutors/'+tutor.id,photo='/users/'+tutor.id+'/photo',range='?'+new URLSearchParams({starts_at:'2026-12-09T00:00:00Z',ends_at:'2026-12-12T00:00:00Z'});
+  const start=new Date(Date.now()+86400000).toISOString(),end=new Date(Date.now()+90000000).toISOString();
+  const detail='/tutors/'+tutor.id,photo='/users/'+tutor.id+'/photo',range='?'+new URLSearchParams({starts_at:start,ends_at:end});
   const available=detail+'/availability'+range;
   assert.equal((await request(detail)).status,404);
   assert.equal((await status('active')).status,428);
@@ -39,10 +44,10 @@ async function exercise(db){
   const png=await sharp({create:{width:16,height:16,channels:3,background:'blue'}}).png().toBuffer();
   const form=new FormData();form.append('file',new Blob([png],{type:'image/png'}),'test.png');
   assert.equal((await request('/profile/photo','POST',tutor.cookie,form)).status,200);
-  assert.equal((await request('/profile/availability/availability','POST',tutor.cookie,{starts_at:'2026-12-10T10:00:00+11:00',ends_at:'2026-12-10T11:00:00+11:00'})).status,201);
+  assert.equal((await request('/profile/availability/availability','POST',tutor.cookie,{starts_at:start,ends_at:end})).status,201);
   assert.equal((await request(photo)).status,200);
   assert.equal((await (await request(available)).json()).length,1);
-  assert.ok((await (await request('/tutors?subject='+subject)).json()).some(x=>x.id===tutor.id&&x.photo===true));
+  assert.ok((await (await request('/tutors?subject='+subject)).json()).some(x=>x.id===tutor.id&&x.photo===true&&x.availability.length===1));
   assert.equal((await status('suspended')).status,200);
   for(const p of [detail,photo,available])assert.equal((await request(p)).status,404);
   assert.equal((await request('/profile','GET',tutor.cookie)).status,403);
