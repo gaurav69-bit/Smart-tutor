@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../src/app.js';
+import { createTutorProfileService, validateSubjectIds } from '../src/tutor-profile-service.js';
 import { createAdminAccountService } from '../src/admin-account-service.js';
 import { createDatabaseConnection } from '../src/database-connection.js';
 import { migrateMySQL } from '../src/mysql-migrations.js';
@@ -192,6 +193,22 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     assert.equal((await db('users').where({ id: integrated.id }).first()).approval_status, 'approved');
     assert.ok((await auth.lookupSession(sessionHash)).revokedAt != null);
     assert.deepEqual(await migrateMySQL(db), []);
+    // ST-110: actual MySQL subject relationships, discovery and profile edits.
+    const [subject] = await db('subjects').insert({ name: 'ST110 MySQL Mathematics' });
+    const [tutor] = await db('users').insert({ name: 'ST110 MySQL Tutor', email: 'st110-tutor@example.test', role: 'tutor', approval_status: 'approved', email_verified_at: new Date() });
+    const profiles = createTutorProfileService(db, { authenticateUser: async (_trx, context) => context === 'synthetic-tutor' ? { id: tutor } : null });
+    assert.equal(await validateSubjectIds(db, [subject]), true);
+    const inputProfile = { name: 'ST110 MySQL Tutor', bio: 'Algebra', qualifications: 'Synthetic degree', timezone: 'Australia/Sydney', subjects: [subject] };
+    await assert.rejects(profiles.updateProfile('untrusted', inputProfile), { code: 'FORBIDDEN' });
+    await profiles.updateProfile('synthetic-tutor', inputProfile);
+    await profiles.updateProfile('synthetic-tutor', { ...inputProfile, bio: 'Updated algebra' });
+    assert.equal((await profiles.getProfile('synthetic-tutor')).bio, 'Updated algebra');
+    assert.deepEqual((await profiles.listTutors({ q: 'ST110 MySQL', subject, page: 1, limit: 1 })).map(r => r.id), [tutor]);
+    assert.deepEqual(await profiles.listTutors({ q: 'ST110%' }), []);
+    assert.equal((await profiles.getTutor(tutor)).qualifications, 'Synthetic degree');
+    await db('users').where({ id: tutor }).update({ approval_status: 'suspended' });
+    assert.deepEqual(await profiles.listTutors({ q: 'ST110 MySQL' }), []);
+    await assert.rejects(profiles.getTutor(tutor), { code: 'NOT_FOUND' });
   } finally {
     await db.destroy();
   }
