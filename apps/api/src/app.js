@@ -1,4 +1,5 @@
 import express from 'express';
+import { startLoginOtpHandler, verifyLoginOtpHandler, resendLoginOtpHandler } from './auth/login-otp-handler.js';
 import { forgotPasswordHandler, resetPasswordHandler } from './auth/password-reset-handler.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
@@ -15,6 +16,9 @@ export function createApp(db, {
   queueVerificationResend,
   queuePasswordReset,
   consumePasswordReset,
+  startLoginOtp,
+  verifyLoginOtp,
+  resendLoginOtp,
   authenticatePassword,
   persistSession,
   revokeSession,
@@ -72,9 +76,12 @@ export function createApp(db, {
   app.post('/api/auth/resend-verification', resendVerificationHandler(queueVerificationResend));
   app.post('/api/auth/forgot', forgotPasswordHandler(queuePasswordReset));
   app.post('/api/auth/reset', resetPasswordHandler(consumePasswordReset));
-  app.post('/api/auth/login', loginHandler({ authenticatePassword, persistSession }));
+  app.post('/api/auth/login', startLoginOtp
+    ? startLoginOtpHandler(startLoginOtp) : loginHandler({ authenticatePassword, persistSession }));
+  app.post('/api/auth/otp', verifyLoginOtpHandler(verifyLoginOtp));
+  app.post('/api/auth/resend-otp', resendLoginOtpHandler(resendLoginOtp));
   app.post('/api/auth/logout', logoutHandler({ revokeSession }));
-  app.get('/api/auth/me', currentSessionHandler(lookupSession));
+  app.get('/api/auth/me', currentSessionHandler(lookupSession, { allowAdmin: Boolean(startLoginOtp && verifyLoginOtp) }));
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {
