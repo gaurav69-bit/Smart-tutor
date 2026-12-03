@@ -1,3 +1,4 @@
+import { effectiveAvailability } from './tutor-availability-service.js';
 // ST-110: persistence service; protected operations require trusted session adapter.
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const idOk = n => Number.isSafeInteger(n) && n > 0;
@@ -26,11 +27,13 @@ async function subjectsFor(trx, ids) {
   for (const row of rows) map.get(row.user_id)?.push({ id: row.id, name: row.name });
   return map;
 }
-const publicTutor = (row, subjects) => ({
+const publicTutor = (row, subjects, availability) => ({
   id: row.id, name: row.name, bio: row.bio ?? '', qualifications: qualifications(row) ?? '',
-  subjects, status: 'active', rating: null, reviews: [], photo: row.photo_id != null, availability: []
+  subjects, status: 'active', rating: null, reviews: [], photo: row.photo_id != null, availability
 });
 export function createTutorProfileService(db, { authenticateUser } = {}) {
+  // Proposed public directory horizon: next 30 days, at most 50 effective segments per tutor.
+  const upcoming = async (trx, id, now) => (await effectiveAvailability(trx, id, { starts_ms: now, ends_ms: now + 30 * 86400000 })).slice(0, 50);
   async function own(trx, context) {
     if (typeof authenticateUser !== 'function') throw fail('SERVICE_UNAVAILABLE', 'Authentication unavailable');
     const identity = await authenticateUser(trx, context);
@@ -83,7 +86,10 @@ export function createTutorProfileService(db, { authenticateUser } = {}) {
         if (paged) qb.limit(limit ?? 6).offset(((page ?? 1) - 1) * (limit ?? 6));
         const rows = await qb;
         const map = await subjectsFor(trx, rows.map(r => r.id));
-        return rows.map(r => publicTutor(r, map.get(r.id)));
+        const now = Date.now();
+        const result = [];
+        for (const row of rows) result.push(publicTutor(row, map.get(row.id), await upcoming(trx, row.id, now)));
+        return result;
       });
     },
     async getTutor(id) {
@@ -92,7 +98,7 @@ export function createTutorProfileService(db, { authenticateUser } = {}) {
         const row = await base(trx).where('u.id', id).where('u.role', 'tutor')
           .where('u.approval_status', 'approved').whereNotNull('u.email_verified_at').first();
         if (!row) throw fail('NOT_FOUND', 'Tutor not found');
-        return publicTutor(row, (await subjectsFor(trx, [id])).get(id));
+        return publicTutor(row, (await subjectsFor(trx, [id])).get(id), await upcoming(trx, id, Date.now()));
       });
     },
     async getProfile(context) {
