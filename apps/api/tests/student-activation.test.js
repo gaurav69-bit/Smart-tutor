@@ -51,7 +51,8 @@ async function exercise(db){
  const first=await token();
  assert.equal((await post(path,{},cookie)).status,429);
  assert.equal((await post(path+'/cancel',{},cookie)).status,200);
- const accept=(t,terms=true)=>post('/auth/activate-student',{token:t,password,terms});
+ const minimumPassword='a'.repeat(10);
+ const accept=(t,terms=true,secret=minimumPassword)=>post('/auth/activate-student',{token:t,password:secret,terms});
  assert.equal((await accept(first)).status,400);
  now+=61000;
  assert.equal((await post(path,{},cookie)).status,200);const expired=await token();
@@ -68,6 +69,8 @@ async function exercise(db){
  assert.notEqual(good,replaced);
  assert.equal((await accept(replaced)).status,400);
  assert.equal((await accept(good,false)).status,400);
+ assert.equal((await accept(good,true,'a'.repeat(9))).status,400);
+ assert.equal((await accept(good,true,'a'.repeat(129))).status,400);
  assert.equal(await db('account_secrets').where({user_id:user.id}).first(),undefined);
  assert.equal((await db('users').where({id:user.id}).first()).approval_status,'pending');
  const results=await Promise.all([accept(good),accept(good)]);
@@ -75,10 +78,17 @@ async function exercise(db){
  const active=await db('users').where({id:user.id}).first();assert.equal(active.approval_status,'approved');assert.ok(active.email_verified_at);
  assert.equal((await db('account_status_events').where({user_id:user.id,new_status:'approved'})).length,1);
  const details=await db('account_registration_details').where({user_id:user.id}).first();assert.ok(details.terms_accepted_at);
- assert.ok(await verifyPassword(password,(await db('account_secrets').where({user_id:user.id}).first()).password_hash));
+ assert.ok(await verifyPassword(minimumPassword,(await db('account_secrets').where({user_id:user.id}).first()).password_hash));
  assert.equal((await db('profile_subjects').where({user_id:user.id}).first()).subject_id,subject);
  assert.equal((await db('sessions').where({user_id:user.id})).length,0);
  assert.equal((await accept(good)).status,400);
+ const secondInput={...input,email:'activation-max@example.test',username:'activation_max'};
+ assert.equal((await post('/admin/students',secondInput,cookie)).status,201);
+ const secondUser=await db('users').where({email:secondInput.email}).first('id');
+ assert.equal((await post('/admin/students/'+secondUser.id+'/activation',{},cookie)).status,200);
+ const secondMail=await db('email_outbox').where({recipient:secondInput.email}).first('body');
+ const secondToken=secondMail.body.match(/token=([a-f0-9]{64})/)[1];
+ assert.equal((await accept(secondToken,true,'a'.repeat(128))).status,200);
  }finally{await new Promise(resolve=>server.close(resolve));}
 }
 test('ST-109 student activation consent expiry cancellation and shared usernames on SQLite',async()=>{const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});try{await migrateMySQL(db);await exercise(db);}finally{await db.destroy();}});
