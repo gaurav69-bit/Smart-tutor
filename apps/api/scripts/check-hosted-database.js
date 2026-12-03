@@ -44,7 +44,7 @@ export async function checkHostedDatabase(db) {
   const input = (suffix, recipient = email, username = marker + '_' + suffix) => ({
     account: { name: 'Synthetic Database Check', email: recipient, role: 'student',
       passwordHash: marker + '_hash_' + suffix },
-    validatedProfile: { username, subject: 'Synthetic database check', dob: '2000-01-01',
+    validatedProfile: { username, subject: marker + '_subject', dob: '2000-01-01',
       address: 'Synthetic disposable record', bio: marker + '_bio_' + suffix, terms: true },
     token: randomBytes(32).toString('hex'), expiresAt: Date.now() + 30 * 60_000,
     message: { subject: 'Synthetic database check - do not send', body: 'Disposable transaction probe only.' }
@@ -99,11 +99,12 @@ export async function checkHostedDatabase(db) {
       await trx('email_outbox').whereIn('recipient', emails).del();
       if (ids.length) {
         for (const table of ['otp_challenges', 'auth_tokens', 'sessions', 'email_verifications',
-          'account_registration_details', 'account_profiles', 'account_secrets']) {
+          'profile_subjects', 'account_registration_details', 'account_profiles', 'account_secrets']) {
           await trx(table).whereIn('user_id', ids).del();
         }
         await trx('users').whereIn('id', ids).where({ name: 'Synthetic Database Check' }).del();
       }
+      await trx('subjects').where({ name: marker + '_subject' }).whereNotExists(trx('profile_subjects').select(trx.raw('1')).whereRaw('profile_subjects.subject_id = subjects.id')).del();
       // These exact markers also clean up test-only orphans if a constraint failed.
       await trx('account_secrets').whereIn('password_hash', hashes).del();
       await trx('account_profiles').whereIn('bio', bios).del();
