@@ -3,12 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { accountRequest, AccountError } from "../api/account.js";
+import { useSession } from "../auth/Session.jsx";
 import { Feedback, Field } from "./Account.jsx";
 import Captcha, { captchaSiteKey } from "../components/Captcha.jsx";
 
 const tokenPattern = /^[a-f0-9]{64}$/;
 export default function Recovery({ reset = false }) {
   const [params] = useSearchParams();
+  const session = useSession();
   const token =
     params.get("token") ||
     new URLSearchParams(window.location.search).get("token") ||
@@ -80,12 +82,15 @@ export default function Recovery({ reset = false }) {
       // Do not display raw service text or imply inbox delivery / automatic sign-in.
       setDone(true);
       if (!reset) setWait(60);
-      else
+      else {
+        session.cancelChallenge();
+        void session.refresh();
         window.history.replaceState(
           null,
           "",
           `${window.location.pathname}#/reset-password`,
         );
+      }
     } catch (err) {
       if (controller.signal.aborted) return;
       setDetails(err.details || {});

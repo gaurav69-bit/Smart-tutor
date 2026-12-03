@@ -66,6 +66,8 @@ test('ST-78 browser uses real local admin invitation, OTP, reauthentication and 
     await page.getByLabel('Confirm new password').fill(newPassword);
     await page.getByRole('button', { name: 'Update password' }).click();
     await expect(page.getByRole('status')).toContainText('Password updated');
+    await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'My dashboard' })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('03-password-updated.png') });
     expect((await page.request.get('/api/auth/me')).status()).toBe(401);
     fixture.advancePastResendCooldown();
