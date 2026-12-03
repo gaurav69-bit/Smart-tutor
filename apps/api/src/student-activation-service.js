@@ -13,7 +13,7 @@ export function createStudentActivationService(db,{authenticateAdmin,appOrigin,c
  async function pending(trx,id){
   const user=await trx('users').where({id}).forUpdate().first();
   if(!user||user.role!=='student'||user.approval_status!=='pending'||user.email_verified_at)return null;
-  if(await trx('account_secrets').where({user_id:id}).first())return null;
+  if(await trx('account_secrets').where({user_id:id}).forUpdate().first())return null;
   const enrolment=await trx('student_enrolments').where({user_id:id}).forUpdate().first();
   return enrolment?{user,enrolment}:null;
  }
@@ -22,7 +22,12 @@ export function createStudentActivationService(db,{authenticateAdmin,appOrigin,c
    const actor=await authenticateAdmin(trx,context,{recent:true});
    if(!actor)throw fail('FORBIDDEN');if(!actor.recent)throw fail('REAUTH_REQUIRED');
    const record=await pending(trx,id);if(!record)throw fail('NOT_FOUND');
-   const now=clock();
+   const now=Math.floor(clock()/1000)*1000;
+   // PR #46 (Jahid Hasan): locked current read after user lock avoids stale MySQL snapshots.
+   if(issue){
+    const latest=await trx('auth_tokens').where({user_id:id,purpose}).orderBy('id','desc').forUpdate().first();
+    if(latest&&new Date(latest.created_at).getTime()>now-60000)throw fail('RATE_LIMITED');
+   }
    await trx('auth_tokens').where({user_id:id,purpose,used_at:null}).update({used_at:new Date(now)});
    if(issue){
     const t=createVerificationToken({now,ttlMs:24*3600000});
