@@ -8,12 +8,18 @@ import { createVerificationResendAdapter } from '../src/verification-outbox-adap
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { processPendingOutbox } from '../src/outbox-dispatcher.js';
 import { createLocalMailCapture, verificationEmail } from '../src/auth/account-mail.js';
+import { createWeek5Runtime } from '../src/week5-runtime.js';
+import { createLoginOtpAdapter } from '../src/login-otp-adapter.js';
+import { createPasswordResetAdapter } from '../src/password-reset-adapter.js';
+import { createAdminAuthAdapter } from '../src/admin-auth-adapter.js';
+import { createAdminInvitationService } from '../src/admin-invitation-service.js';
+import { createAdminAccountService } from '../src/admin-account-service.js';
 import { verifyPassword } from '../src/auth/password.js';
 import { createVerificationToken } from '../src/auth/verification-token.js';
 import { validateRegistrationProfile } from '../src/auth/registration-profile.js';
 
 // Used only by browser tests. The real profile, consent, approval and issuance policies remain open.
-export async function startBrowserAuthFixture(browserOrigin) {
+export async function startBrowserAuthFixture(browserOrigin, { week5 = false } = {}) {
   const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
   const capture = createLocalMailCapture();
   const cooldownMs = 60_000;
@@ -24,6 +30,7 @@ export async function startBrowserAuthFixture(browserOrigin) {
     return { subject, body: textContent };
   };
   let server;
+  let invitations;
   async function close() {
     try {
       if (server?.listening) {
@@ -35,7 +42,7 @@ export async function startBrowserAuthFixture(browserOrigin) {
   }
   try {
     await migrateMySQL(db);
-    server = createApp(db, {
+    const week4Options = {
       ...createAuthPersistenceAdapters(db, { verifyPassword }),
       registerAccount: (account, validatedProfile) => {
         const { token, expiresAt } = createVerificationToken();
@@ -51,7 +58,15 @@ export async function startBrowserAuthFixture(browserOrigin) {
         now: () => Date.now() + clockOffset
       }),
       validateProfileAndConsent: validateRegistrationProfile
-    }).listen(3001, '127.0.0.1');
+    };
+    let options = week4Options;
+    if (week5) {
+      const clock = () => Date.now() + clockOffset;
+      options = createWeek5Runtime(db,{APP_URL:browserOrigin,OTP_HASH_SECRET:'isolated-browser-fixture-only-secret',BOOTSTRAP_ADMIN_EMAIL:'st78-admin@example.test'},{send:capture.send,clock,fixtureMail:true});
+      invitations = options;
+      await db('subjects').insert({name:'Synthetic mathematics'});
+    }
+    server = createApp(db, options).listen(3001, '127.0.0.1');
     await once(server, 'listening');
   } catch (error) {
     await close();
@@ -60,6 +75,7 @@ export async function startBrowserAuthFixture(browserOrigin) {
 
   return {
     close,
+    bootstrapAdmin: invitations?.bootstrapFirstAdmin,
     advancePastResendCooldown() { clockOffset += cooldownMs + 1000; },
     async dispatchVerificationMail() {
       const result = await processPendingOutbox(db, { send: capture.send });

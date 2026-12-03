@@ -1,4 +1,13 @@
 import express from 'express';
+import {mountStudentActivationRoutes} from './student-activation-routes.js';
+import { mountProfileRoutes } from './profile-http-routes.js';
+import { mountAvailabilityRoutes } from './availability-http-routes.js';
+import { mountAdminRoutes } from './admin-http-routes.js';
+import { startLoginOtpHandler, verifyLoginOtpHandler, resendLoginOtpHandler } from './auth/login-otp-handler.js';
+import { forgotPasswordHandler, resetPasswordHandler } from './auth/password-reset-handler.js';
+import { issueAdminInvitationHandler, acceptAdminInvitationHandler } from './auth/admin-invitation-handler.js';
+import { adminReauthHandler } from './auth/admin-reauth-handler.js';
+import { accountAbuseMiddleware } from './auth/account-abuse.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
 import { resendVerificationHandler } from './auth/verification-resend-handler.js';
@@ -13,11 +22,24 @@ export function createApp(db, {
   consumeVerificationToken,
   queueVerificationResend,
   authenticatePassword,
+  queuePasswordReset,
+  consumePasswordReset,
+  startLoginOtp,
+  verifyLoginOtp,
+  resendLoginOtp,
+  confirmAdminPassword,
+  inviteAdmin,
+  acceptAdminInvitation,
   persistSession,
   revokeSession,
   lookupSession,
   checkRateLimit,
-  allowedOrigin
+  verifyCaptcha,
+  allowedOrigin,
+  adminIntegration,
+  profileIntegration = false,
+  studentActivationIntegration,
+  availabilityIntegration = false
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -37,39 +59,40 @@ export function createApp(db, {
     }
   });
 
-  app.use('/api/auth', (_req, res, next) => {
+  app.use(['/api/auth', '/api/admin'], (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
 
+  if (verifyCaptcha && typeof checkRateLimit !== 'function') {
+    throw new TypeError('CAPTCHA requires an account rate limiter');
+  }
   if (typeof checkRateLimit === 'function') {
     if (process.env.VERCEL) app.set('trust proxy', 1);
-    app.use('/api/auth', async (req, res, next) => {
-      if (req.method !== 'POST') return next();
-      // JSON and same-origin checks protect cookie mutations against cross-site forms.
-      if (!req.is('application/json') && !req.path.endsWith('/logout')) {
-        return res.status(415).json({ error: { code: 'JSON_REQUIRED', message: 'JSON required' } });
-      }
-      const origin = req.headers.origin;
-      if (origin && origin !== allowedOrigin) {
-        return res.status(403).json({ error: { code: 'INVALID_ORIGIN', message: 'Request not allowed' } });
-      }
-      const scope = req.path;
-      const allowed = await checkRateLimit(scope, req.ip || 'unknown', scope === '/register' ? 10 : 30);
-      if (!allowed) {
-        res.set('Retry-After', '900');
-        return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Please try again later' } });
-      }
-      next();
-    });
+    app.use(['/api/auth', '/api/admin'], accountAbuseMiddleware({ checkRateLimit, allowedOrigin, verifyCaptcha }));
   }
 
-  app.post('/api/auth/register', registrationHandler(registerAccount, validateProfileAndConsent));
+  const register = registrationHandler(registerAccount, validateProfileAndConsent);
+  const acceptInvitation = acceptAdminInvitationHandler(acceptAdminInvitation);
+  app.post('/api/auth/register', (req, res, next) => req.body?.role === 'admin' && acceptAdminInvitation
+    ? acceptInvitation(req, res, next) : register(req, res, next));
+  app.post('/api/admin/invites', issueAdminInvitationHandler(inviteAdmin));
   app.post('/api/auth/verify-email', verificationHandler(consumeVerificationToken));
   app.post('/api/auth/resend-verification', resendVerificationHandler(queueVerificationResend));
-  app.post('/api/auth/login', loginHandler({ authenticatePassword, persistSession }));
+  app.post('/api/auth/forgot', forgotPasswordHandler(queuePasswordReset));
+  app.post('/api/auth/reset', resetPasswordHandler(consumePasswordReset));
+  app.post('/api/auth/login', startLoginOtp
+    ? startLoginOtpHandler(startLoginOtp) : loginHandler({ authenticatePassword, persistSession }));
+  app.post('/api/auth/otp', verifyLoginOtpHandler(verifyLoginOtp));
+  app.post('/api/auth/resend-otp', resendLoginOtpHandler(resendLoginOtp));
+  if (!adminIntegration) app.post('/api/auth/reauth', adminReauthHandler(confirmAdminPassword));
   app.post('/api/auth/logout', logoutHandler({ revokeSession }));
-  app.get('/api/auth/me', currentSessionHandler(lookupSession));
+  app.get('/api/auth/me', currentSessionHandler(lookupSession, { allowAdmin: Boolean(startLoginOtp && verifyLoginOtp) }));
+  if (adminIntegration) mountAdminRoutes(app, { ...adminIntegration, allowedOrigin, checkRateLimit });
+
+  if (studentActivationIntegration) mountStudentActivationRoutes(app,{service:studentActivationIntegration,allowedOrigin,checkRateLimit});
+  if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
+  if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {

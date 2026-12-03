@@ -52,6 +52,9 @@ jobs:
           node -e "const fs=require('node:fs'); const result=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/st15-health.json','utf8')); if(result.status!=='ok'||result.database!=='connected')process.exit(1)"
 
   mysql-integration:
+    strategy:
+      matrix:
+        suite: [general, invitations]
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -82,6 +85,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Real MySQL migration and persistence integration test
         env:
+          MYSQL_SUITE: ${{ matrix.suite }}
           TEST_MYSQL: '1'
           DB_CLIENT: mysql2
           DB_HOST: 127.0.0.1
@@ -91,8 +95,21 @@ jobs:
           DB_NAME: smarttutor_test
           DB_SSL: 'false'
         run: |
+          if [ "$MYSQL_SUITE" = invitations ]; then
+            node --test --test-name-pattern "disposable MySQL" tests/admin-invitation-http.test.js
+            exit
+          fi
           node --test tests/mysql-live.test.js
           node --test --test-name-pattern "disposable MySQL 8.4" tests/combined-auth-persistence.test.js
 
           node --test --test-name-pattern "disposable MySQL" tests/account-runtime.test.js
           node --test --test-name-pattern "disposable MySQL" tests/hosted-database-check.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/admin-integration-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/password-reset-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/login-otp-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/st76-suspension-otp.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/profile-integration-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/tutor-availability-service.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/availability-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/week5-cross-feature.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/student-activation.test.js

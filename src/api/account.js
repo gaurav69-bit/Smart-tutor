@@ -9,11 +9,17 @@ const messages = {
   429: "Too many requests. Please wait before trying again.",
   503: "Account services are temporarily unavailable. Please try again later.",
 };
+const codedMessages = {
+  CAPTCHA_INVALID: "Security check was not accepted. Please complete it again.",
+  CAPTCHA_UNAVAILABLE: "Security check is temporarily unavailable. Please retry later.",
+  INVALID_OR_EXPIRED_OTP: "This sign-in code is invalid or expired. Check the code or start sign-in again.",
+};
 export class AccountError extends Error {
-  constructor(message, status = 0, details = {}) {
+  constructor(message, status = 0, details = {}, code = "") {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = typeof code === "string" ? code : "";
   }
 }
 export async function accountRequest(path, body, { signal } = {}) {
@@ -44,6 +50,12 @@ export async function accountRequest(path, body, { signal } = {}) {
     login: 200,
     me: 200,
     logout: 204,
+    // Recovery paths/statuses follow the attributed design reference.
+    // The shared backend still needs ST-10 integration; see ST-144 PR.
+    forgot: 200,
+    reset: 200,
+    otp: 200,
+    "resend-otp": 200,
   }[path];
   if (response.ok && response.status !== expectedStatus)
     throw new AccountError(
@@ -80,9 +92,10 @@ export async function accountRequest(path, body, { signal } = {}) {
       if (typeof data?.error?.details?.[key] === "string")
         safeDetails[key] = "Please check this field.";
     throw new AccountError(
-      messages[response.status] || "Account request failed. Please try again.",
+      (Object.hasOwn(codedMessages, data?.error?.code) ? codedMessages[data.error.code] : null) || messages[response.status] || "Account request failed. Please try again.",
       response.status,
       safeDetails,
+      data?.error?.code,
     );
   }
   return data;
@@ -95,7 +108,9 @@ export function safeAccount(value, { registration = false } = {}) {
     !account.id ||
     typeof account.name !== "string" ||
     typeof account.email !== "string" ||
-    !["student", "tutor"].includes(account.role) ||
+    !(
+      registration ? ["student", "tutor"] : ["student", "tutor", "admin"]
+    ).includes(account.role) ||
     (registration && account.verified !== false)
   )
     throw new AccountError("Account services returned an unexpected response.");
