@@ -6,7 +6,8 @@
       "integration/week-4-welcome": false,
       "fix/ST-23-account-review": false,
       "integration/ST-70-student-release": false,
-      "feature/ST-109-admin-controls": false
+      "feature/ST-109-admin-controls": false,
+      "integration/ST-109-admin-auth": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
