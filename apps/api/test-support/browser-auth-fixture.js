@@ -14,7 +14,8 @@ import { createPasswordResetAdapter } from '../src/password-reset-adapter.js';
 import { createAdminAuthAdapter } from '../src/admin-auth-adapter.js';
 import { createAdminInvitationService } from '../src/admin-invitation-service.js';
 import { createAdminAccountService } from '../src/admin-account-service.js';
-import { verifyPassword } from '../src/auth/password.js';
+import { hashPassword, verifyPassword } from '../src/auth/password.js';
+import { validateSubjectIds } from '../src/tutor-profile-service.js';
 import { createVerificationToken } from '../src/auth/verification-token.js';
 import { validateRegistrationProfile } from '../src/auth/registration-profile.js';
 
@@ -31,6 +32,7 @@ export async function startBrowserAuthFixture(browserOrigin, { week5 = false } =
   };
   let server;
   let invitations;
+  let tutorId;
   async function close() {
     try {
       if (server?.listening) {
@@ -66,14 +68,28 @@ export async function startBrowserAuthFixture(browserOrigin, { week5 = false } =
       invitations = createAdminInvitationService(db, {
         ...admin, appOrigin: browserOrigin, bootstrapEmail: 'st78-admin@example.test', clock
       });
+      const [subject] = await db('subjects').insert({ name: 'Synthetic Mathematics' });
+      [tutorId] = await db('users').insert({
+        name: 'Synthetic Availability Tutor', email: 'st78-tutor@example.test',
+        role: 'tutor', approval_status: 'approved', email_verified_at: new Date()
+      });
+      await db('account_secrets').insert({
+        user_id: tutorId, password_hash: await hashPassword('SyntheticTutorPassword123!')
+      });
+      await db('account_profiles').insert({ user_id: tutorId, bio: 'Synthetic tutoring profile' });
+      await db('profile_subjects').insert({ user_id: tutorId, subject_id: subject });
+      const tomorrow = Date.now() + 24 * 60 * 60_000;
+      await db('tutor_availability').insert({ user_id: tutorId, starts_ms: tomorrow, ends_ms: tomorrow + 60 * 60_000 });
       options = {
         ...createAccountRuntime(db, { APP_URL: browserOrigin }, { send: capture.send }),
         ...createPasswordResetAdapter(db, browserOrigin, { clock }),
         ...createLoginOtpAdapter(db, { clock, hashSecret: 'isolated-browser-fixture-only-secret' }),
         ...admin,
         ...invitations,
+        profileIntegration: true,
+        availabilityIntegration: true,
         adminIntegration: {
-          service: createAdminAccountService(db, admin),
+          service: createAdminAccountService(db, { ...admin, validateSubjects: validateSubjectIds }),
           confirmAdminPassword: admin.confirmAdminPassword
         }
       };
@@ -88,6 +104,7 @@ export async function startBrowserAuthFixture(browserOrigin, { week5 = false } =
   return {
     close,
     bootstrapAdmin: invitations?.bootstrapFirstAdmin,
+    tutorId,
     advancePastResendCooldown() { clockOffset += cooldownMs + 1000; },
     async dispatchVerificationMail() {
       const result = await processPendingOutbox(db, { send: capture.send });

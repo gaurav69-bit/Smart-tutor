@@ -80,3 +80,24 @@ test('ST-78 browser uses real local admin invitation, OTP, reauthentication and 
     await fixture.close();
   }
 });
+
+test('ST-78 public tutor detail shows availability from the integrated local API', async ({ page, baseURL }, info) => {
+  const fixture = await startBrowserAuthFixture(baseURL, { week5: true });
+  try {
+    const response = await page.request.get('/api/tutors/' + fixture.tutorId);
+    expect(response.status()).toBe(200);
+    const tutor = await response.json();
+    expect(tutor.availability).toHaveLength(1);
+    await page.goto('/#/tutors');
+    await expect(page.getByText('Synthetic Mathematics', { exact: true }).last()).toBeVisible();
+    await page.getByRole('link', { name: /Get to know Synthetic/ }).click();
+    await expect(page.getByRole('heading', { name: 'Synthetic Availability Tutor' })).toBeVisible();
+    await expect(page.getByText('No availability published.')).toHaveCount(0);
+    const slots = page.locator('aside').filter({ hasText: 'Upcoming availability' }).locator('.list-item');
+    await expect(slots).toHaveCount(1);
+    await expect(slots.first()).toContainText('—');
+    await page.screenshot({ path: info.outputPath('04-public-tutor-availability.png') });
+  } finally {
+    await fixture.close();
+  }
+});

@@ -61,6 +61,10 @@ async function fixture(page, role = "student", override) {
           : json(401, {}),
       );
     if (path === "/tutors") return route.fulfill(json(200, server.list));
+    if (path.startsWith("/tutors/")) {
+      const tutor = server.list.find((item) => String(item.id) === path.split("/").at(-1));
+      return route.fulfill(tutor ? json(200, tutor) : json(404, {}));
+    }
     if (path === "/subjects") return route.fulfill(json(200, subjects));
     if (path === "/profile" && req.method() === "GET")
       return route.fulfill(

@@ -13,7 +13,13 @@
       "feature/ST-75-admin-reauth": false,
       "feature/ST-77-account-abuse-controls": false,
       "fix/ST-144-password-recovery": false,
-      "feature/ST-24-frontend": false
+      "feature/ST-24-frontend": false,
+      "feature/ST-110-tutor-profiles": false,
+      "feature/ST-111-profile-photos": false,
+      "integration/ST-110-111-profile-http": false,
+      "integration/ST-78-week5-service-check": false,
+      "feature/ST-112-tutor-availability": false,
+      "integration/ST-112-availability-http": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",

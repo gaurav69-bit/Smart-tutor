@@ -120,9 +120,11 @@ function TutorCard({ tutor: t, index }) {
     </article>
   );
 }
+const parseTutorDetail = (data) => parseTutors([data]);
+
 export default function Tutors() {
-  const resource = useResource("/tutors", parseTutors),
-    { id } = useParams(),
+  const { id } = useParams(),
+    resource = useResource(id ? "/tutors/" + encodeURIComponent(id) : "/tutors", id ? parseTutorDetail : parseTutors),
     [params, setParams] = useSearchParams();
   const q = params.get("q") || "",
     subject = params.get("subject") || "";
@@ -160,7 +162,7 @@ export default function Tutors() {
         <Link className="text-link" to="/tutors">
           ← All tutors
         </Link>
-        <ResourceState resource={resource}>
+        <ResourceState resource={resource.status === 404 ? { ...resource, error: "" } : resource}>
           {tutor ? (
             <div className="profile-grid">
               <section className="panel">
