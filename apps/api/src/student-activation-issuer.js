@@ -23,7 +23,7 @@ export function createStudentActivationIssuer(db, { authenticateAdmin, appOrigin
       // Match ST-109's actor-before-target locking order.
       const student = await trx('users').where({ id: studentId, role: 'student' }).forUpdate().first();
       if (!student || student.approval_status !== 'pending' || student.email_verified_at != null) return 'unavailable';
-      const enrollment = await trx('student_enrolments').where({ user_id: studentId }).first('user_id');
+      const enrollment = await trx('student_enrolments').where({ user_id: studentId }).forUpdate().first('user_id');
       if (!enrollment) return 'unavailable';
 
       const now = Math.floor(clock() / 1000) * 1000;
@@ -35,7 +35,9 @@ export function createStudentActivationIssuer(db, { authenticateAdmin, appOrigin
   return {
     issue(context, studentId) {
       return withPendingStudent(context, studentId, async ({ trx, links, student, now }) => {
-        const latest = await links.clone().orderBy('id', 'desc').first();
+        // Use a current read after the user lock. MySQL's earlier session lookup
+        // may already have established an older repeatable-read snapshot.
+        const latest = await links.clone().orderBy('id', 'desc').forUpdate().first();
         if (latest && new Date(latest.created_at).getTime() > now - reissueCooldownMs) return 'throttled';
         await links.clone().whereNull('used_at').update({ used_at: new Date(now) });
         const challenge = createVerificationToken({ now, ttlMs: linkTtlMs });
