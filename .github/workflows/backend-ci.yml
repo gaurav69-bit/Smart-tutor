@@ -97,3 +97,4 @@ jobs:
           node --test --test-name-pattern "disposable MySQL" tests/account-runtime.test.js
           node --test --test-name-pattern "disposable MySQL" tests/hosted-database-check.test.js
           node --test --test-name-pattern "disposable MySQL" tests/tutor-availability-service.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/availability-http.test.js
