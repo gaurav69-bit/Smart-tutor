@@ -3,6 +3,7 @@ export async function saveRegistrationDetails(trx, userId, role, profile) {
   if (profile.terms !== true || !profile.username || !profile.subject) {
     throw new TypeError('Validated profile and terms acceptance required');
   }
+  await trx('username_reservations').insert({username:profile.username.toLowerCase(),user_id:userId});
   await trx('account_registration_details').insert({
     user_id: userId,
     username: profile.username.toLowerCase(),
