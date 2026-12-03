@@ -39,8 +39,7 @@ export function createAdminAuthAdapter(db, { clock = Date.now, ttlMs = defaultTt
       const proof = await trx('auth_tokens')
         .where({ user_id: actor.id, purpose, token_hash: actor.tokenHash, used_at: null })
         .forUpdate().first();
-      if (!proof || !(new Date(proof.expires_at).getTime() > clock())) return null;
-      return { id: actor.id, recent: true };
+      return { id: actor.id, recent: Boolean(proof && new Date(proof.expires_at).getTime() > clock()) };
     },
 
     confirmAdminPassword(context, password) {

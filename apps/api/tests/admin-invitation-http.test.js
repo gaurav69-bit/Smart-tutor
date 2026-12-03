@@ -43,8 +43,8 @@ async function exercise(t, db) {
 
   assert.equal((await register(email, '0'.repeat(64))).status, 400);
   assert.equal((await post('/admin/invites', { email })).status, 403);
-  assert.equal(await service.bootstrapFirstAdmin(), true);
-  assert.equal(await service.bootstrapFirstAdmin(), false);
+  const bootstrapAttempts = await Promise.all([service.bootstrapFirstAdmin(), service.bootstrapFirstAdmin()]);
+  assert.deepEqual(bootstrapAttempts.sort(), [false, true]);
   const token = await invitation(email);
   assert.equal((await register('wrong@example.test', token)).status, 400);
   const attempts = await Promise.all([register(email, token), register(email, token)]);
@@ -66,11 +66,33 @@ async function exercise(t, db) {
   assert.equal((await post('/admin/invites', { email: second }, cookie)).status, 428);
   assert.equal((await post('/auth/reauth', { password }, cookie)).status, 200);
   assert.equal((await post('/admin/invites', { email: second }, cookie, 'https://other.example.test')).status, 403);
-  assert.equal((await post('/admin/invites', { email: second }, cookie)).status, 201);
+  const issues = await Promise.all([
+    post('/admin/invites', { email: second }, cookie),
+    post('/admin/invites', { email: second }, cookie)
+  ]);
+  assert.deepEqual(issues.map(response => response.status).sort(), [201, 409]);
+  now += 300_000;
+  assert.equal((await post('/admin/invites', { email: second }, cookie)).status, 428);
   const expired = await invitation(second);
   now += (24 * 60 * 60 + 1) * 1000;
   assert.equal((await register(second, expired, 'second_admin')).status, 400);
   assert.equal(await db('users').where({ email: second }).first(), undefined);
+  assert.equal((await post('/admin/invites', { email: second }, cookie)).status, 403);
+
+  const fresh = createSessionToken({ now });
+  await db('sessions').insert({ id: fresh.tokenHash, user_id: account.id, expires_at: new Date(fresh.expiresAt) });
+  const freshCookie = SESSION_COOKIE_NAME + '=' + fresh.token;
+  assert.equal((await post('/auth/reauth', { password }, freshCookie)).status, 200);
+  const reissues = await Promise.all([
+    post('/admin/invites', { email: second }, freshCookie),
+    post('/admin/invites', { email: second }, freshCookie)
+  ]);
+  assert.deepEqual(reissues.map(response => response.status).sort(), [201, 409]);
+  const current = await invitation(second);
+  assert.equal((await register(second, expired, 'second_admin')).status, 400);
+  assert.equal((await register(second, current)).status, 400);
+  assert.equal(await db('users').where({ email: second }).first(), undefined);
+  assert.equal((await register(second, current, 'second_admin')).status, 201);
 }
 
 test('admin invitations require a bound token, recent admin auth or controlled bootstrap on SQLite', async t => {

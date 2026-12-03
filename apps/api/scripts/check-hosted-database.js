@@ -6,7 +6,7 @@ import { registerWithVerificationOutbox } from '../src/registration-outbox.js';
 
 const expectedMigrations = [
   '001_initial_schema', '002_account_identity_and_outbox',
-  '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '007_admin_invitations'
+  '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '009_admin_invitations'
 ];
 const schema = {
   users: ['id', 'email', 'role', 'approval_status', 'email_verified_at'],

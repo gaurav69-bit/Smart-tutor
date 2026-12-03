@@ -125,7 +125,7 @@ const migrations = [
     }
   },
   {
-    name: '007_admin_invitations',
+    name: '009_admin_invitations',
     tables: ['admin_invitations'],
     async up(db) {
       await db.schema.createTable('admin_invitations', table => {

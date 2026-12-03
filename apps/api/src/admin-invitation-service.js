@@ -8,6 +8,18 @@ const inviteTtlMs = 24 * 60 * 60_000;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isDuplicate = error => ['ER_DUP_ENTRY', 'SQLITE_CONSTRAINT_UNIQUE'].includes(error?.code);
 const second = now => Math.floor(now / 1000) * 1000;
+const isDeadlock = error => error?.code === 'ER_LOCK_DEADLOCK' || error?.errno === 1213;
+
+async function transactionWithRetry(db, operation) {
+  try {
+    return await db.transaction(operation);
+  } catch (error) {
+    // InnoDB can pick a deadlock victim when concurrent issuance inserts
+    // into the same empty unique-index range. Only retry a rolled-back transaction.
+    if (!isDeadlock(error)) throw error;
+    return db.transaction(operation);
+  }
+}
 
 export function invitationEmailAddress(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -49,11 +61,10 @@ export function createAdminInvitationService(db, {
     async inviteAdmin(context, email) {
       if (!invitationEmailAddress(email)) return 'invalid';
       try {
-        return await db.transaction(async trx => {
+        return await transactionWithRetry(db, async trx => {
           const actor = await authenticateAdmin(trx, context, { recent: true });
-          if (!actor?.recent) {
-            return await authenticateAdmin(trx, context, { recent: false }) ? 'reauth' : 'forbidden';
-          }
+          if (!actor) return 'forbidden';
+          if (!actor.recent) return 'reauth';
           return await queue(trx, email) ? 'issued' : 'unavailable';
         });
       } catch (error) {
@@ -67,7 +78,7 @@ export function createAdminInvitationService(db, {
     async bootstrapFirstAdmin() {
       if (!bootstrapRecipient) return false;
       try {
-        return await db.transaction(async trx => {
+        return await transactionWithRetry(db, async trx => {
           if (await trx('users').where({ role: 'admin' }).first('id')) return false;
           return queue(trx, bootstrapRecipient, 'first-admin');
         });
@@ -81,7 +92,7 @@ export function createAdminInvitationService(db, {
       const tokenHash = hashVerificationToken(token);
       const passwordHash = await hashPassword(password);
       try {
-        return await db.transaction(async trx => {
+        return await transactionWithRetry(db, async trx => {
           const invite = await trx('admin_invitations')
             .where({ email, token_hash: tokenHash }).forUpdate().first();
           const now = second(clock());

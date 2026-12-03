@@ -47,12 +47,12 @@ test('recent admin authentication is session-bound, expiring and revocable', asy
   assert.equal((await post(otherRole.cookie, password)).status, 401);
   assert.equal((await post(first.cookie, 'wrong password')).status, 401);
   assert.deepEqual(await actor(first.cookie, false), { id: admin, recent: false });
-  assert.equal(await actor(first.cookie), null);
+  assert.deepEqual(await actor(first.cookie), { id: admin, recent: false });
   assert.equal((await post(first.cookie, password)).status, 200);
   assert.deepEqual(await actor(first.cookie), { id: admin, recent: true });
-  assert.equal(await actor(second.cookie), null);
+  assert.deepEqual(await actor(second.cookie), { id: admin, recent: false });
   now += 300_000;
-  assert.equal(await actor(first.cookie), null);
+  assert.deepEqual(await actor(first.cookie), { id: admin, recent: false });
   assert.equal((await post(first.cookie, password)).status, 200);
   assert.deepEqual(await actor(first.cookie), { id: admin, recent: true });
   await db('sessions').where({ id: first.hash }).update({ revoked_at: new Date(now) });
