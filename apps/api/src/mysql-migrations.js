@@ -201,6 +201,26 @@ const migrations = [
         table.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
       });
     }
+  },
+  {
+    // 009 reserved provisionally for ST-75 invitation coordination.
+    name: '010_tutor_availability',
+    tables: ['tutor_availability', 'tutor_availability_exceptions'],
+    async up(db) {
+      for (const name of ['tutor_availability','tutor_availability_exceptions']) {
+        await db.schema.createTable(name, table => {
+          table.increments('id').primary();
+          table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+          // UTC epoch milliseconds avoid driver/server timezone conversion.
+          table.bigInteger('starts_ms').notNullable();
+          table.bigInteger('ends_ms').notNullable();
+          table.check('starts_ms < ends_ms');
+          table.unique(['user_id','starts_ms','ends_ms']);
+          table.index(['user_id','starts_ms']);
+          table.index(['user_id','ends_ms']);
+        });
+      }
+    }
   }
 ];
 
