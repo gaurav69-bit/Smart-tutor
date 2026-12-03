@@ -3,10 +3,11 @@ import { createDatabaseConnection } from '../src/database-connection.js';
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { checkHostedDatabase } from './check-hosted-database.js';
 import { getDatabaseConfig } from '../src/database-config.js';
+import { createWeek5Runtime } from '../src/week5-runtime.js';
 
 const action = process.env.RELEASE_ACTION;
 if (action) {
-  if (!['migrate', 'approve-test', 'verify-persistence', 'verify-database'].includes(action)) {
+  if (!['migrate', 'bootstrap-admin', 'approve-test', 'verify-persistence', 'verify-database'].includes(action)) {
     throw new Error('Unsupported release action');
   }
   if (process.env.DB_CLIENT !== 'mysql2' || process.env.DB_SSL === 'false') {
@@ -25,9 +26,15 @@ if (action) {
       const results = await checkHostedDatabase(db);
       console.log('Hosted TiDB acceptance:', JSON.stringify(results));
     }
-    if (action === 'migrate') {
+    else if (action === 'migrate') {
       const applied = await migrateMySQL(db);
       console.log('Release schema check passed; migrations applied:', applied.length);
+    } else if (action === 'bootstrap-admin') {
+      if (process.env.ACCOUNTS_ENABLED !== 'true' || process.env.WEEK5_ENABLED !== 'true') {
+        throw new Error('Account runtime must be enabled');
+      }
+      const queued = await createWeek5Runtime(db).bootstrapFirstAdmin();
+      console.log('Controlled administrator bootstrap:', queued ? 'invitation processed' : 'already issued or unavailable');
     } else {
       const username = process.env.RELEASE_TEST_USERNAME;
       const email = process.env.RELEASE_TEST_EMAIL;
