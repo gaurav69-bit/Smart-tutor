@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createTurnstileVerifier } from './auth/turnstile.js';
 import { enqueueEmail } from './account-store.js';
 import { createAuthPersistenceAdapters } from './auth-persistence-adapters.js';
 import { registerWithVerificationOutbox } from './registration-outbox.js';
@@ -24,9 +25,13 @@ export function createAccountRuntime(db, env = process.env, { send } = {}) {
     return { subject, body: textContent };
   };
   const dispatch = recipient => processPendingOutbox(db, { send: transport, limit: 1, recipient });
+  const verifyCaptcha = env.TURNSTILE_SECRET_KEY || env.TURNSTILE_HOSTNAME
+    ? createTurnstileVerifier({ secret: env.TURNSTILE_SECRET_KEY, hostname: env.TURNSTILE_HOSTNAME })
+    : undefined;
   const persistence = createAuthPersistenceAdapters(db, { verifyPassword });
   return {
     allowedOrigin: appUrl.origin,
+    verifyCaptcha,
     ...persistence,
     async consumeVerificationToken(tokenHash) {
       let outboxId;

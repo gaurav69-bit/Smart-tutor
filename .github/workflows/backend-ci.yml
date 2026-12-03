@@ -96,4 +96,7 @@ jobs:
 
           node --test --test-name-pattern "disposable MySQL" tests/account-runtime.test.js
           node --test --test-name-pattern "disposable MySQL" tests/hosted-database-check.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/admin-integration-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/password-reset-http.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/login-otp-http.test.js
           node --test --test-name-pattern "disposable MySQL" tests/admin-invitation-http.test.js
