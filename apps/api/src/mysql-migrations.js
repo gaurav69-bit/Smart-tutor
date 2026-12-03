@@ -234,6 +234,25 @@ const migrations = [
         });
       }
     }
+  },
+  {
+    name: '011_username_reservations',
+    tables: ['username_reservations'],
+    async up(db) {
+      const owners = new Map();
+      for (const table of ['account_registration_details','student_enrolments']) {
+        for (const row of await db(table).select('username','user_id')) {
+          const username = row.username.toLowerCase();
+          if (owners.has(username) && owners.get(username) !== row.user_id) throw Error('Conflicting existing usernames; manual reconciliation required');
+          owners.set(username,row.user_id);
+        }
+      }
+      await db.schema.createTable('username_reservations', table => {
+        table.string('username',40).primary();
+        table.integer('user_id').unsigned().notNullable().unique().references('id').inTable('users').onDelete('CASCADE');
+      });
+      for (const [username,user_id] of owners) await db('username_reservations').insert({username,user_id});
+    }
   }
 ];
 
