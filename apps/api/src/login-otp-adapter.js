@@ -60,7 +60,9 @@ export function createLoginOtpAdapter(db, { hashSecret, clock = Date.now } = {})
         const challengeHash = await sendCode(trx, user, purpose);
         await trx('otp_challenges').insert({
           user_id: user.id, purpose, challenge_hash: challengeHash,
-          created_at: new Date(now), expires_at: new Date(now + OTP_TTL_MS)
+          created_at: new Date(now),
+          // MySQL TIMESTAMP stores whole seconds. Round down so expiry never extends.
+          expires_at: new Date(Math.floor(now / 1000) * 1000 + OTP_TTL_MS)
         });
         return { handle };
       });
