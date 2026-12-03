@@ -111,7 +111,7 @@ export function useResource(path, parse = identity) {
       })
       .catch((error) => {
         if (!controller.signal.aborted)
-          setState({ loading: false, data: null, error: error.message });
+          setState({ loading: false, data: null, error: error.message, status: error.status });
       });
     return () => controller.abort();
   }, [path, revision, parse]);

@@ -1,3 +1,4 @@
+import { createAvailabilityService } from './tutor-availability-service.js';
 import express from 'express';
 import {profileSessionContext} from './profile-session-adapter.js';
 import {createTutorProfileService} from './tutor-profile-service.js';
@@ -30,7 +31,7 @@ function parsePhoto(req){
   if(data.indexOf(Buffer.from('\r\n--'+boundary))!==-1||data.length>3*1024*1024||!data.length)throw fail('INVALID_IMAGE');
   return {data,mime};
 }
-export function mountProfileRoutes(app,db,{allowedOrigin,checkRateLimit}){
+export function mountProfileRoutes(app,db,{allowedOrigin,checkRateLimit,includeAvailability = false}){
   if(!allowedOrigin||typeof checkRateLimit!=='function')throw Error('Trusted profile configuration required');
   const profiles=createTutorProfileService(db,{authenticateUser:authenticateProfileUser});
   const photos=createProfilePhotoService(db,{authenticateUser:authenticateProfileUser});
@@ -47,7 +48,17 @@ export function mountProfileRoutes(app,db,{allowedOrigin,checkRateLimit}){
   };
   app.get('/api/subjects',guard,wrap(()=>profiles.listSubjects()));
   app.get('/api/tutors',guard,wrap(req=>profiles.listTutors(query(req))));
-  app.get('/api/tutors/:id',guard,wrap(req=>profiles.getTutor(id(req.params.id))));
+  const availability = includeAvailability ? createAvailabilityService(db) : null;
+  app.get('/api/tutors/:id',guard,wrap(async req => {
+    const tutor = await profiles.getTutor(id(req.params.id));
+    if (!availability) return tutor;
+    const now = Date.now();
+    const slots = await availability.listPublic(tutor.id, {
+      starts_at: new Date(now).toISOString(),
+      ends_at: new Date(now + 30 * 24 * 60 * 60_000).toISOString()
+    });
+    return { ...tutor, availability: slots };
+  }));
   app.get('/api/profile',guard,wrap((_req,ctx)=>profiles.getProfile(ctx)));
   app.patch('/api/profile',guard,wrap((req,ctx)=>profiles.updateProfile(ctx,req.body)));
   app.post('/api/profile/photo',guard,express.raw({type:'multipart/form-data',limit:3*1024*1024+4096}),wrap((req,ctx)=>{const photo=parsePhoto(req);return photos.upload(ctx,photo.data,photo.mime);}));

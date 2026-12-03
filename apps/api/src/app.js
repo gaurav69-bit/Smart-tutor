@@ -88,7 +88,7 @@ export function createApp(db, {
   app.get('/api/auth/me', currentSessionHandler(lookupSession, { allowAdmin: Boolean(startLoginOtp && verifyLoginOtp) }));
   if (adminIntegration) mountAdminRoutes(app, { ...adminIntegration, allowedOrigin, checkRateLimit });
 
-  if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
+  if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit, includeAvailability: availabilityIntegration });
 
   if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
