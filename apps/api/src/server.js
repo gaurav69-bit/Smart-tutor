@@ -1,5 +1,6 @@
 import 'dotenv/config';
 
+import { createWeek5Runtime } from './week5-runtime.js';
 import { createAccountRuntime } from './account-runtime.js';
 import { createApp } from './app.js';
 import { migrate, openDatabase } from './db.js';
@@ -47,7 +48,7 @@ async function startServer() {
       );
     }
 
-    const runtime = process.env.ACCOUNTS_ENABLED === 'true' ? createAccountRuntime(db) : {};
+    const runtime = process.env.ACCOUNTS_ENABLED === 'true' ? (process.env.WEEK5_ENABLED === 'true' ? createWeek5Runtime(db) : createAccountRuntime(db)) : {};
     const server = createApp(db, runtime).listen(port, () => {
       console.log(
         'SmartTutor backend listening on port ' +
