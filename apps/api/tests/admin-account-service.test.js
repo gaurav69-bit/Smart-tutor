@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import knex from 'knex';
+import { migrateMySQL } from '../src/mysql-migrations.js';
+import { createAdminAccountService } from '../src/admin-account-service.js';
+
+test('ST-109 admin service enforces role, recent authentication and audited transitions', async () => {
+  const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+  try {
+    await migrateMySQL(db);
+    const verified = new Date();
+    const [admin] = await db('users').insert({ name: 'Admin', email: 'admin@example.test', role: 'admin', approval_status: 'approved', email_verified_at: verified });
+    const [tutor] = await db('users').insert({ name: 'Tutor', email: 'tutor@example.test', role: 'tutor', approval_status: 'pending', email_verified_at: verified });
+    const [student] = await db('users').insert({ name: 'Student', email: 'student@example.test', role: 'student', approval_status: 'approved', email_verified_at: verified });
+    const [unverified] = await db('users').insert({ name: 'Unverified', email: 'unverified@example.test', role: 'tutor', approval_status: 'pending' });
+    const [rejected] = await db('users').insert({ name: 'Rejected', email: 'rejected@example.test', role: 'tutor', approval_status: 'pending', email_verified_at: verified });
+    // Synthetic trusted-auth adapter only. No HTTP or live authentication claim.
+    const identities = new Map([['admin-recent', { id: admin, recent: true }], ['admin-stale', { id: admin, recent: false }], ['student', { id: student, recent: true }]]);
+    const service = createAdminAccountService(db, { authenticateAdmin: async (_trx, context) => identities.get(context) });
+    const change = (id, status, reason) => service.changeStatus('admin-recent', id, { status, reason });
+    await assert.rejects(service.listUsers('student'), { code: 'FORBIDDEN' });
+    await assert.rejects(service.listUsers('unknown'), { code: 'FORBIDDEN' });
+    await assert.rejects(service.changeStatus('admin-stale', tutor, { status: 'active' }), { code: 'REAUTH_REQUIRED' });
+    await assert.rejects(change(admin, 'suspended', 'test'), { code: 'FORBIDDEN' });
+    await assert.rejects(change(unverified, 'active'), { code: 'INVALID_TRANSITION' });
+    await assert.rejects(change(rejected, 'rejected', ' '), { code: 'VALIDATION_ERROR' });
+    await change(rejected, 'rejected', 'Incomplete qualifications');
+    await change(tutor, 'active');
+    assert.equal((await service.listUsers('admin-stale')).find(u => u.id === tutor).status, 'active');
+    await db('sessions').insert({ id: 'a'.repeat(64), user_id: tutor, expires_at: new Date(Date.now() + 60000) });
+    await change(tutor, 'suspended', 'Policy review');
+    assert.ok((await db('sessions').where({ user_id: tutor }).first()).revoked_at);
+    await change(tutor, 'active');
+    assert.ok((await db('sessions').where({ user_id: tutor }).first()).revoked_at);
+    const events = await db('account_status_events').where({ user_id: tutor }).orderBy('id');
+    assert.deepEqual(events.map(e => e.new_status), ['approved', 'suspended', 'approved']);
+    assert.equal(events[1].reason, 'Policy review');
+    assert.equal(events[1].actor_id, admin);
+    assert.equal((await db('users').where({ id: tutor }).first()).approval_status, 'approved');
+    assert.equal((await db('account_status_events').where({ user_id: rejected }).first()).reason, 'Incomplete qualifications');
+    assert.equal((await service.listUsers('admin-recent')).some(u => Object.hasOwn(u, 'password_hash')), false);
+    assert.deepEqual(await migrateMySQL(db), []);
+  } finally { await db.destroy(); }
+});
