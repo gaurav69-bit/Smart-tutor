@@ -1,4 +1,5 @@
 import express from 'express';
+import { mountAvailabilityRoutes } from './availability-http-routes.js';
 import { mountProfileRoutes } from './profile-http-routes.js';
 import { mountAdminRoutes } from './admin-http-routes.js';
 import { startLoginOtpHandler, verifyLoginOtpHandler, resendLoginOtpHandler } from './auth/login-otp-handler.js';
@@ -35,7 +36,8 @@ export function createApp(db, {
   verifyCaptcha,
   allowedOrigin,
   adminIntegration,
-  profileIntegration = false
+  profileIntegration = false,
+  availabilityIntegration = false
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -87,6 +89,8 @@ export function createApp(db, {
   if (adminIntegration) mountAdminRoutes(app, { ...adminIntegration, allowedOrigin, checkRateLimit });
 
   if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
+
+  if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {

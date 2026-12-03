@@ -203,17 +203,23 @@ const migrations = [
     }
   },
   {
-    name: '009_admin_invitations',
-    tables: ['admin_invitations'],
+    // 009 reserved provisionally for ST-75 invitation coordination.
+    name: '010_tutor_availability',
+    tables: ['tutor_availability', 'tutor_availability_exceptions'],
     async up(db) {
-      await db.schema.createTable('admin_invitations', table => {
-        table.increments('id').primary();
-        table.string('email', 200).notNullable().unique();
-        table.string('token_hash', 64).notNullable().unique();
-        table.string('bootstrap_slot', 20).nullable().unique();
-        table.timestamp('expires_at').notNullable();
-        table.timestamp('used_at').nullable();
-      });
+      for (const name of ['tutor_availability','tutor_availability_exceptions']) {
+        await db.schema.createTable(name, table => {
+          table.increments('id').primary();
+          table.integer('user_id').unsigned().notNullable().references('id').inTable('users');
+          // UTC epoch milliseconds avoid driver/server timezone conversion.
+          table.bigInteger('starts_ms').notNullable();
+          table.bigInteger('ends_ms').notNullable();
+          table.check('starts_ms < ends_ms');
+          table.unique(['user_id','starts_ms','ends_ms']);
+          table.index(['user_id','starts_ms']);
+          table.index(['user_id','ends_ms']);
+        });
+      }
     }
   }
 ];
