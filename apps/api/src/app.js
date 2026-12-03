@@ -1,4 +1,5 @@
 import express from 'express';
+import { adminReauthHandler } from './auth/admin-reauth-handler.js';
 import { registrationHandler } from './auth/registration-handler.js';
 import { verificationHandler } from './auth/verification-handler.js';
 import { resendVerificationHandler } from './auth/verification-resend-handler.js';
@@ -13,6 +14,7 @@ export function createApp(db, {
   consumeVerificationToken,
   queueVerificationResend,
   authenticatePassword,
+  confirmAdminPassword,
   persistSession,
   revokeSession,
   lookupSession,
@@ -68,6 +70,7 @@ export function createApp(db, {
   app.post('/api/auth/verify-email', verificationHandler(consumeVerificationToken));
   app.post('/api/auth/resend-verification', resendVerificationHandler(queueVerificationResend));
   app.post('/api/auth/login', loginHandler({ authenticatePassword, persistSession }));
+  app.post('/api/auth/reauth', adminReauthHandler(confirmAdminPassword));
   app.post('/api/auth/logout', logoutHandler({ revokeSession }));
   app.get('/api/auth/me', currentSessionHandler(lookupSession));
 
