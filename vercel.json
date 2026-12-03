@@ -9,7 +9,8 @@
       "feature/ST-109-admin-controls": false,
       "feature/ST-110-tutor-profiles": false,
       "feature/ST-111-profile-photos": false,
-      "feature/ST-112-tutor-availability": false
+      "feature/ST-112-tutor-availability": false,
+      "integration/ST-112-availability-http": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
