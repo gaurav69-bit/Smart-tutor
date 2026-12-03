@@ -1,3 +1,5 @@
+import { reserveUsername } from './username-reservation.js';
+
 // ST-109: isolated persistence service. Never mount until the authentication
 // owner supplies a trusted, server-validated recent-authentication context.
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -47,10 +49,8 @@ export function createAdminAccountService(db, { authenticateAdmin, validateSubje
           const actorId = await authorize(trx, context, true);
           if (typeof validateSubjects !== 'function') throw fail('SERVICE_UNAVAILABLE', 'Subject catalogue unavailable');
           if (await validateSubjects(trx, input.subjects) !== true) throw fail('VALIDATION_ERROR', 'Invalid subjects');
-          if (await trx('account_registration_details').where({ username }).first('user_id')) {
-            throw fail('DUPLICATE_USERNAME', 'Username already registered');
-          }
           const [id] = await trx('users').insert({ name, email, role: 'student', approval_status: 'pending' });
+          await reserveUsername(trx, id, username);
           await trx('student_enrolments').insert({
             user_id: id, actor_id: actorId, username, date_of_birth: dob,
             address, subject_ids: JSON.stringify(input.subjects)

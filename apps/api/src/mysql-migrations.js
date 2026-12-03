@@ -1,3 +1,5 @@
+import { migrateUsernameReservations } from './username-reservation.js';
+
 // Versioned Knex migrations shared by MySQL and test-only SQLite connections.
 // Existing tables are never removed or overwritten during an upgrade.
 const migrations = [
@@ -234,6 +236,11 @@ const migrations = [
         });
       }
     }
+  },
+  {
+    name: '011_username_reservations',
+    tables: ['username_reservations'],
+    up: migrateUsernameReservations
   }
 ];
 
