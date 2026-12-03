@@ -89,6 +89,7 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     assert.equal((await auth.lookupSession(sessionHash)).account.email, integrated.email);
     assert.equal(await auth.revokeSession(sessionHash), true);
     assert.ok((await auth.lookupSession(sessionHash)).revokedAt != null);
+    assert.ok((await db('otp_challenges').where({ user_id: integrated.id, purpose: 'login:st109-test' }).first()).consumed_at);
 
     const id = await enqueueEmail(db, {
       userId: account.id, recipient: 'mysql@example.test',
@@ -185,6 +186,7 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     await assert.rejects(service.enrolStudent('synthetic-admin', { ...input, email: 'st109-duplicate@example.test' }), { code: 'DUPLICATE_USERNAME' });
     assert.equal(await db('users').where({ email: 'st109-duplicate@example.test' }).first(), undefined);
     await assert.rejects(service.changeStatus('synthetic-admin', pending.id, { status: 'active' }), { code: 'INVALID_TRANSITION' });
+    await db('otp_challenges').insert({ user_id: integrated.id, purpose: 'login:st109-test', challenge_hash: 'e'.repeat(64), expires_at: new Date(Date.now()+60000) });
     await service.changeStatus('synthetic-admin', integrated.id, { status: 'suspended', reason: 'Synthetic audit check' });
     assert.equal((await db('users').where({ id: integrated.id }).first()).approval_status, 'suspended');
     assert.equal((await db('account_status_events').where({ user_id: integrated.id }).first()).reason, 'Synthetic audit check');
