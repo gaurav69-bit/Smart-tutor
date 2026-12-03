@@ -76,6 +76,15 @@ test('Vercel rewrite query never shadows the Express directory query', async t =
     const result = await fetch(base + path);
     assert.equal(result.status, 200); assert.deepEqual(await result.json(), {});
   }
+  for (const path of ['/api/tutors?_vercel_share=synthetic-share', '/api/index?__route=tutors&_vercel_share=synthetic-share']) {
+    const shared = await fetch(base + path);
+    assert.equal(shared.status, 200); assert.deepEqual(await shared.json(), {});
+  }
+  for (const path of ['/api/tutors?path=tutors', '/api/index?__route=tutors&path=tutors', '/api/tutors?path=api%2Ftutors']) {
+    const captured = await fetch(base + path);
+    assert.equal(captured.status, 200); assert.deepEqual(await captured.json(), {});
+  }
+  assert.equal((await fetch(base + '/api/tutors?path=unrelated')).status, 400);
   const filtered = await fetch(base + '/api/index?__route=tutors&q=math%20help&subject=1');
   assert.equal(filtered.status, 200); assert.deepEqual(await filtered.json(), { q: 'math help', subject: '1' });
   assert.equal((await fetch(base + '/api/index?__route=tutors&subject=1&subject=2')).status, 400);

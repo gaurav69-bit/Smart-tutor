@@ -137,3 +137,14 @@ test('activation input limits typing to 128 characters without sending confirmat
   expect(payload.password).toHaveLength(128);
   expect(payload).not.toHaveProperty('confirm');
 });
+
+for (const [code, expected] of [['CAPTCHA_INVALID','Complete the Cloudflare check again'],['INVALID_INVITATION','exact invited email address']]) test(`invitation ${code} explains the refusal without revealing service data`,async({page})=>{
+ await page.route('http://127.0.0.1:4173/api/**',route=>route.fulfill({status:route.request().method()==='POST'?400:401,contentType:'application/json',body:JSON.stringify({error:{code,message:'private provider data'}})}));
+ await page.goto('/#/accept-invitation?invite='+'a'.repeat(64));
+ for(const [label,value] of Object.entries({'Full name':'Synthetic Admin',Username:'synthetic_admin','Invited email address':'admin@example.test',Password:'SyntheticPassword123!','Confirm password':'SyntheticPassword123!'}))await page.getByLabel(label,{exact:true}).fill(value);
+ await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Accept invitation',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText(expected);
+ await expect(page.getByRole('alert')).not.toContainText('private provider data');
+ await expect(page.getByRole('status').filter({hasText:'Invitation registration accepted'})).toHaveCount(0);
+ await expect(page.getByLabel('Password',{exact:true})).toHaveValue('');
+});
