@@ -42,3 +42,39 @@ test('ST-109 admin service enforces role, recent authentication and audited tran
     assert.deepEqual(await migrateMySQL(db), []);
   } finally { await db.destroy(); }
 });
+
+test('ST-109 enrolment requires recent administrator and creates no consent or credentials', async () => {
+  const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+  try {
+    await migrateMySQL(db);
+    const [admin] = await db('users').insert({ name: 'Admin', email: 'admin@example.test', role: 'admin', approval_status: 'approved', email_verified_at: new Date() });
+    const [student] = await db('users').insert({ name: 'Other Student', email: 'other@example.test', role: 'student', approval_status: 'approved', email_verified_at: new Date() });
+    const authenticateAdmin = async (_trx, context) => context === 'admin' ? { id: admin, recent: true } : context === 'stale' ? { id: admin, recent: false } : { id: student, recent: true };
+    const service = createAdminAccountService(db, { authenticateAdmin, validateSubjects: async (_trx, ids) => ids.every(id => id === 1) });
+    const input = { name: 'Synthetic Student', email: ' New@Example.test ', username: 'New_Student', dob: '2000-02-29', address: 'Synthetic address', subjects: [1] };
+    await assert.rejects(service.enrolStudent('student', input), { code: 'FORBIDDEN' });
+    await assert.rejects(service.enrolStudent('stale', input), { code: 'REAUTH_REQUIRED' });
+    await assert.rejects(createAdminAccountService(db, { authenticateAdmin }).enrolStudent('admin', input), { code: 'SERVICE_UNAVAILABLE' });
+    for (const fields of [{ password: 'not allowed' }, { terms: true }, { role: 'admin' }, { dob: '2001-02-29' }, { subjects: [1, 1] }, { subjects: [2] }]) {
+      await assert.rejects(service.enrolStudent('admin', { ...input, ...fields }), { code: 'VALIDATION_ERROR' });
+    }
+    assert.equal((await db('student_enrolments').select()).length, 0);
+    await service.enrolStudent('admin', input);
+    const user = await db('users').where({ email: 'new@example.test' }).first();
+    assert.equal(user.role, 'student');
+    assert.equal(user.approval_status, 'pending');
+    assert.equal(user.email_verified_at, null);
+    const enrolment = await db('student_enrolments').where({ user_id: user.id }).first();
+    assert.equal(enrolment.actor_id, admin);
+    assert.equal(enrolment.username, 'new_student');
+    assert.deepEqual(JSON.parse(enrolment.subject_ids), [1]);
+    for (const table of ['account_secrets', 'account_registration_details', 'sessions', 'auth_tokens', 'email_verifications', 'email_outbox']) {
+      assert.equal(await db(table).where({ user_id: user.id }).first(), undefined);
+    }
+    await assert.rejects(service.enrolStudent('admin', { ...input, username: 'another' }), { code: 'DUPLICATE_EMAIL' });
+    await assert.rejects(service.enrolStudent('admin', { ...input, email: 'different@example.test' }), { code: 'DUPLICATE_USERNAME' });
+    assert.equal(await db('users').where({ email: 'different@example.test' }).first(), undefined);
+    await assert.rejects(service.changeStatus('admin', user.id, { status: 'active' }), { code: 'INVALID_TRANSITION' });
+    assert.deepEqual(await migrateMySQL(db), []);
+  } finally { await db.destroy(); }
+});
