@@ -16,7 +16,7 @@ export function createWeek5Runtime(db,env=process.env,{send,clock=Date.now}={}){
  // OTP/reset/invitation adapters queue mail. An approved durable dispatcher
  // must process the outbox; fixture tests can explicitly drain captured mail.
  return {...base,...admin,...otp,...reset,...invites,
-  adminIntegration:{service:createAdminAccountService(db,{authenticateAdmin:admin.authenticateAdmin,validateSubjects}),confirmAdminPassword:admin.confirmAdminPassword},
+  adminIntegration:{service:createAdminAccountService(db,{authenticateAdmin:admin.authenticateAdmin,validateSubjects:validateSubjectIds}),confirmAdminPassword:admin.confirmAdminPassword},
   studentActivationIntegration:createStudentActivationService(db,{authenticateAdmin:admin.authenticateAdmin,appOrigin:base.allowedOrigin,clock}),
   profileIntegration:true,availabilityIntegration:true};
 }
