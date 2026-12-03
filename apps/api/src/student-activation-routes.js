@@ -1,5 +1,5 @@
 import {adminSessionContext} from './admin-auth-adapter.js';
-const statuses={FORBIDDEN:403,REAUTH_REQUIRED:428,NOT_FOUND:404,VALIDATION_ERROR:400};
+const statuses={FORBIDDEN:403,REAUTH_REQUIRED:428,NOT_FOUND:404,VALIDATION_ERROR:400,RATE_LIMITED:429};
 export function mountStudentActivationRoutes(app,{service,allowedOrigin,checkRateLimit}){
  if(!service||!allowedOrigin||typeof checkRateLimit!=='function')throw Error('Trusted activation configuration required');
  const error=(res,status,code)=>res.status(status).json({error:{code,message:'Activation request not accepted'}});
