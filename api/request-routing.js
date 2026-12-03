@@ -3,6 +3,12 @@
 export function normalizeVercelRequest(req) {
   const url = new URL(req.url, 'http://localhost');
   const path = url.searchParams.get('__route');
+  const route = value => value.replace(/^\/+/, '').replace(/^api\//, '');
+  const resolvedRoute = route(path !== null ? path : url.pathname);
+  const capturedPath = url.searchParams.getAll('path');
+  // Vercel also forwards the :path* rewrite capture as a query parameter.
+  // Remove only the single capture matching this route, not arbitrary filters.
+  if (capturedPath.length === 1 && route(capturedPath[0]) === resolvedRoute) url.searchParams.delete('path');
   url.searchParams.delete('__route');
   // Vercel verifies this access parameter before invoking the application.
   // It must not become an application filter on protected/shared deployments.
