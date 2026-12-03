@@ -22,7 +22,7 @@ export function mountAdminRoutes(app,{service,confirmAdminPassword,allowedOrigin
       if(req.headers.origin!==allowedOrigin)return error(res,403,'INVALID_ORIGIN','Request not allowed');
       if(!req.is('application/json'))return error(res,415,'JSON_REQUIRED','JSON required');
     }
-    if(!await checkRateLimit('admin:'+req.method+':'+req.path,req.ip||'unknown',30))
+    if(!await checkRateLimit('admin:'+req.method+':'+req.route.path,req.ip||'unknown',30))
       return error(res,429,'RATE_LIMITED','Please try again later');
     next();
   };
