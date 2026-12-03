@@ -1,3 +1,4 @@
+// Student activation adapted from Shuvo’s ST-113 integration at 5270637.
 import React,{useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {serviceRequest,requireMessage} from '../api/services.js';
