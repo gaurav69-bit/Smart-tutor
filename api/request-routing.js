@@ -9,4 +9,8 @@ export function normalizeVercelRequest(req) {
     req.url = '/api/' + path.replace(/^\/+/, '') + (query ? '?' + query : '');
   }
   if (Object.hasOwn(req, 'query')) delete req.query;
+  // A platform-populated parse cache can still contain rewrite-only fields
+  // even when its raw URL matches. Force Express to parse the normalized URL.
+  delete req._parsedUrl;
+  delete req._parsedOriginalUrl;
 }
