@@ -51,6 +51,7 @@ export function createAdminAccountService(db, { authenticateAdmin, validateSubje
             throw fail('DUPLICATE_USERNAME', 'Username already registered');
           }
           const [id] = await trx('users').insert({ name, email, role: 'student', approval_status: 'pending' });
+          await trx('username_reservations').insert({username,user_id:id});
           await trx('student_enrolments').insert({
             user_id: id, actor_id: actorId, username, date_of_birth: dob,
             address, subject_ids: JSON.stringify(input.subjects)
