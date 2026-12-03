@@ -188,6 +188,19 @@ const migrations = [
         await db('profile_subjects').insert({ user_id: row.user_id, subject_id: subject.id });
       }
     }
+  },
+  {
+    name: '008_profile_photos',
+    tables: ['profile_photos'],
+    async up(db) {
+      await db.schema.createTable('profile_photos', table => {
+        table.integer('user_id').unsigned().primary().references('id').inTable('users');
+        table.specificType('image_data', 'MEDIUMBLOB').notNullable();
+        table.string('mime_type', 40).notNullable();
+        table.integer('byte_length').unsigned().notNullable();
+        table.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+      });
+    }
   }
 ];
 

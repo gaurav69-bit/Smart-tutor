@@ -12,7 +12,8 @@ const base = trx => trx('users as u')
   .leftJoin('account_profiles as p', 'u.id', 'p.user_id')
   .leftJoin('account_registration_details as r', 'u.id', 'r.user_id')
   .leftJoin('profile_settings as s', 'u.id', 's.user_id')
-  .select('u.id', 'u.name', 'u.role', 'u.approval_status', 'u.email_verified_at',
+  .leftJoin('profile_photos as ph', 'u.id', 'ph.user_id')
+  .select('ph.user_id as photo_id', 'u.id', 'u.name', 'u.role', 'u.approval_status', 'u.email_verified_at',
     'p.bio', 'r.qualifications as legacy_qualifications', 'r.address as legacy_address',
     's.qualifications', 's.address', 's.timezone', 's.user_id as settings_id');
 const status = row => row.approval_status === 'approved' ? 'active' : row.approval_status;
@@ -27,7 +28,7 @@ async function subjectsFor(trx, ids) {
 }
 const publicTutor = (row, subjects) => ({
   id: row.id, name: row.name, bio: row.bio ?? '', qualifications: qualifications(row) ?? '',
-  subjects, status: 'active', rating: null, reviews: [], photo: false, availability: []
+  subjects, status: 'active', rating: null, reviews: [], photo: row.photo_id != null, availability: []
 });
 export function createTutorProfileService(db, { authenticateUser } = {}) {
   async function own(trx, context) {
@@ -44,7 +45,7 @@ export function createTutorProfileService(db, { authenticateUser } = {}) {
     const subjects = (await subjectsFor(trx, [id])).get(id).map(s => s.id);
     return { id: row.id, name: row.name, role: row.role, bio: row.bio ?? '',
       subjects, timezone: row.timezone ?? null, verified: Boolean(row.email_verified_at),
-      status: status(row), photo: false,
+      status: status(row), photo: row.photo_id != null,
       ...(row.role === 'tutor' ? { qualifications: qualifications(row) ?? '' } :
         { address: (row.settings_id == null ? row.legacy_address : row.address) ?? '' }) };
   }

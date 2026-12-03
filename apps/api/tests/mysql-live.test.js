@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import { createProfilePhotoService } from '../src/profile-photo-service.js';
 import { once } from 'node:events';
 import { createApp } from '../src/app.js';
 import { createTutorProfileService, validateSubjectIds } from '../src/tutor-profile-service.js';
@@ -22,10 +24,11 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
   if (process.env.DB_CLIENT !== 'mysql2' || process.env.DB_NAME !== 'smarttutor_test') {
     throw new Error('MySQL integration tests require DB_CLIENT=mysql2 and DB_NAME=smarttutor_test');
   }
+  let savedPhoto;
   const db = createDatabaseConnection();
   try {
     const applied = await migrateMySQL(db);
-    assert.deepEqual(applied, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects']);
+    assert.deepEqual(applied, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos']);
     assert.deepEqual(await migrateMySQL(db), []);
     // Exercise the running Express health route against the actual MySQL connection.
     const server = createApp(db).listen(0, '127.0.0.1');
@@ -209,12 +212,26 @@ test('real MySQL: migrations, duplicate emails, transactional rollback and persi
     await db('users').where({ id: tutor }).update({ approval_status: 'suspended' });
     assert.deepEqual(await profiles.listTutors({ q: 'ST110 MySQL' }), []);
     await assert.rejects(profiles.getTutor(tutor), { code: 'NOT_FOUND' });
+    // ST-111 uses real MySQL binary storage and verifies persisted bytes after reconnect.
+    await db('users').where({ id: tutor }).update({ approval_status: 'approved' });
+    const photos = createProfilePhotoService(db, { authenticateUser: async (_trx, ctx) => ctx === 'tutor' ? { id: tutor } : null });
+    const png = await sharp({create:{width:48,height:32,channels:3,background:'blue'}}).png().toBuffer();
+    await photos.upload('tutor',png,'image/png');
+    savedPhoto = { id:tutor, data:(await photos.getPublic(tutor)).data };
+    assert.equal((await photos.getOwn('tutor')).mime,'image/webp');
+    assert.equal((await profiles.getTutor(tutor)).photo,true);
+    await assert.rejects(photos.upload('tutor',png,'image/jpeg'),{code:'INVALID_IMAGE'});
+    await assert.rejects(photos.upload('untrusted',png,'image/png'),{code:'FORBIDDEN'});
+    await db('users').where({ id:tutor }).update({ approval_status:'suspended' });
+    await assert.rejects(photos.getPublic(tutor),{code:'NOT_FOUND'});
+    await db('users').where({ id:tutor }).update({ approval_status:'approved' });
   } finally {
     await db.destroy();
   }
   // Confirm that records persist after closing and opening a separate connection.
   const reopened = createDatabaseConnection();
   try {
+    assert.deepEqual((await createProfilePhotoService(reopened).getPublic(savedPhoto.id)).data,savedPhoto.data);
     assert.equal((await findAccountByEmail(reopened, 'mysql@example.test')).name, 'MySQL Example');
     assert.equal((await getPendingEmails(reopened)).length, 0);
     assert.equal(Number((await reopened('email_outbox').where({ status: 'sent' }).count({ n: '*' }).first()).n), 3);
