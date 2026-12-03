@@ -7,7 +7,7 @@ import { registerWithVerificationOutbox } from '../src/registration-outbox.js';
 const expectedMigrations = [
   '001_initial_schema', '002_account_identity_and_outbox',
   '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits',
-  '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability'
+  '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations'
 ];
 const schema = {
   users: ['id', 'email', 'role', 'approval_status', 'email_verified_at'],
@@ -24,7 +24,7 @@ const schema = {
   profile_photos: ['user_id', 'image_data', 'mime_type', 'byte_length', 'updated_at'],
   tutor_availability: ['id','user_id','starts_ms','ends_ms'],
   tutor_availability_exceptions: ['id','user_id','starts_ms','ends_ms'],
-  auth_request_limits: ['key_hash'], admin_invitations: ['email', 'token_hash', 'bootstrap_slot', 'expires_at', 'used_at'], schema_migrations: ['name']
+  auth_request_limits: ['key_hash'], admin_invitations: ['email', 'token_hash', 'bootstrap_slot', 'expires_at', 'used_at'], username_reservations: ['username', 'user_id'], schema_migrations: ['name']
 };
 const count = async (db, table, where) => Number((await db(table).where(where).count({ n: '*' }).first()).n);
 
@@ -101,7 +101,7 @@ export async function checkHostedDatabase(db) {
       await trx('email_outbox').whereIn('recipient', emails).del();
       if (ids.length) {
         for (const table of ['otp_challenges', 'auth_tokens', 'sessions', 'email_verifications',
-          'account_registration_details', 'account_profiles', 'account_secrets']) {
+          'username_reservations', 'account_registration_details', 'account_profiles', 'account_secrets']) {
           await trx(table).whereIn('user_id', ids).del();
         }
         await trx('users').whereIn('id', ids).where({ name: 'Synthetic Database Check' }).del();

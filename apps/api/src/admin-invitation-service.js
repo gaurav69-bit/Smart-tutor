@@ -117,7 +117,7 @@ export function createAdminInvitationService(db, {
           return { id, name, email, role: 'admin', verified: false };
         });
       } catch (error) {
-        if (isDuplicate(error)) return null;
+        if (isDuplicate(error) || error?.code === 'DUPLICATE_USERNAME') return null;
         throw error;
       }
     }
