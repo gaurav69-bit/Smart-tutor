@@ -20,6 +20,8 @@ export function SessionProvider({ children }) {
   const pendingOtp = useRef(false);
   const authOperation = useRef(0);
   const [challenge, setChallenge] = useState(null);
+  const [photoRevision, setPhotoRevision] = useState(0);
+  const notifyPhotoUpdated = useCallback(() => setPhotoRevision((value) => value + 1), []);
   const updateAccountName = useCallback((id, name) => {
     if (typeof name !== "string" || !name.trim()) return;
     setState((previous) =>
@@ -170,6 +172,8 @@ export function SessionProvider({ children }) {
         verifyOtp,
         resendOtp,
         updateAccountName,
+        photoRevision,
+        notifyPhotoUpdated,
         cancelChallenge: () => {
           ++authOperation.current;
           pendingOtp.current = false;

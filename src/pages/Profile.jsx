@@ -29,8 +29,7 @@ export default function Profile() {
   const session = useSession(),
     profile = useResource("/profile", parseProfile),
     subjects = useResource("/subjects", parseSubjects);
-  const [revision, setRevision] = useState(0),
-    [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");
   const person = profile.data;
   useEffect(() => {
     if (
@@ -196,7 +195,7 @@ export default function Profile() {
             </section>
             <section className="panel spaced">
               <h2>Your profile photo</h2>
-              <Avatar person={person} privatePhoto large revision={revision} />
+              <Avatar person={person} privatePhoto large revision={session.photoRevision} />
               <ServiceForm
                 label="Upload profile photo"
                 path="/profile/photo"
@@ -217,7 +216,7 @@ export default function Profile() {
                 }}
                 onSuccess={() => {
                   setNotice("Photo upload accepted by the service.");
-                  setRevision((v) => v + 1);
+                  session.notifyPhotoUpdated();
                   profile.reload();
                 }}
               >

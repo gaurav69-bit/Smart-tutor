@@ -165,7 +165,9 @@ test('ST-24 candidate: automatic-runtime account, admin, tutor and profile accep
     await studentUpload.locator('input[type=file]').setInputFiles({name:'synthetic-student.png',mimeType:'image/png',buffer:photo});
     await studentUpload.getByRole('button',{name:'Upload photo',exact:true}).click();
     await expect(student.getByText('Photo upload accepted by the service.',{exact:true})).toBeVisible();
-    await expect.poll(()=>student.getByRole('img',{name:'Automatic Student Updated',exact:true}).evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+    for(const region of [student.getByRole('complementary'),student.locator('.portal-main')]) {
+      await expect.poll(()=>region.getByRole('img',{name:'Automatic Student Updated',exact:true}).evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+    }
     expect((await student.request.get('/api/profile/photo')).status()).toBe(200);
     expect((await page.request.get('/api/users/'+studentAccount.id+'/photo')).status()).toBe(404);
     await capture(student,'student-profile-private-photo');
