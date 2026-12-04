@@ -52,6 +52,9 @@ export function registrationHandler(registerAccount, validateProfileAndConsent) 
         }
       });
     } catch (err) {
+      if (err?.code === 'INVALID_SUBJECT') {
+        return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid subject', details: { subject: 'Choose a genuine subject.' } } });
+      }
       if (err?.code === 'DUPLICATE_USERNAME') {
         return res.status(409).json({ error: { code: 'DUPLICATE_USERNAME', message: 'Username already registered' } });
       }

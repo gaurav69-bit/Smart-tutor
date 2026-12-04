@@ -1,3 +1,4 @@
+import { isSelectableSubject } from './subject-catalogue.js';
 import { effectiveAvailability } from './tutor-availability-service.js';
 // ST-110: persistence service; protected operations require trusted session adapter.
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -6,8 +7,8 @@ const allowedRoles = ['student', 'tutor'];
 export async function validateSubjectIds(trx, ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 50 ||
       !ids.every(idOk) || new Set(ids).size !== ids.length) return false;
-  const rows = await trx('subjects').whereIn('id', ids).select('id');
-  return rows.length === ids.length;
+  const rows = await trx('subjects').whereIn('id', ids).select('id', 'name');
+  return rows.length === ids.length && rows.every(row => isSelectableSubject(row.name));
 }
 const base = trx => trx('users as u')
   .leftJoin('account_profiles as p', 'u.id', 'p.user_id')
@@ -53,7 +54,7 @@ export function createTutorProfileService(db, { authenticateUser } = {}) {
         { address: (row.settings_id == null ? row.legacy_address : row.address) ?? '' }) };
   }
   return {
-    async listSubjects() { return db('subjects').select('id', 'name').orderBy('id'); },
+    async listSubjects() { return (await db('subjects').select('id', 'name').orderBy('id')).filter(row => isSelectableSubject(row.name)); },
     async listTutors(query = {}) {
       if (!query || typeof query !== 'object' || Array.isArray(query) ||
           Object.keys(query).some(k => !['q','subject','page','limit'].includes(k))) throw fail('VALIDATION_ERROR', 'Invalid query');

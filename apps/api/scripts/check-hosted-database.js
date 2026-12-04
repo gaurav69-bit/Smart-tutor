@@ -1,3 +1,4 @@
+import { canonicalSubjectName } from '../src/subject-catalogue.js';
 // Operational acceptance on uniquely scoped disposable records. No email is sent.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
@@ -105,7 +106,7 @@ export async function checkHostedDatabase(db) {
         }
         await trx('users').whereIn('id', ids).where({ name: 'Synthetic Database Check' }).del();
       }
-      await trx('subjects').where({ name: marker + '_subject' }).whereNotExists(trx('profile_subjects').select(trx.raw('1')).whereRaw('profile_subjects.subject_id = subjects.id')).del();
+      await trx('subjects').where({ name: canonicalSubjectName(marker + '_subject') }).whereNotExists(trx('profile_subjects').select(trx.raw('1')).whereRaw('profile_subjects.subject_id = subjects.id')).del();
       // These exact markers also clean up test-only orphans if a constraint failed.
       await trx('account_secrets').whereIn('password_hash', hashes).del();
       await trx('account_profiles').whereIn('bio', bios).del();
