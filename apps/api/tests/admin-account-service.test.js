@@ -83,6 +83,33 @@ test('ST-109 enrolment requires recent administrator and creates no consent or c
     await assert.rejects(service.enrolStudent('admin', { ...input, email: 'different@example.test' }), { code: 'DUPLICATE_USERNAME' });
     assert.equal(await db('users').where({ email: 'different@example.test' }).first(), undefined);
     await assert.rejects(service.changeStatus('admin', user.id, { status: 'active' }), { code: 'INVALID_TRANSITION' });
+    // Verification alone must not let an admin skip recipient-owned activation.
+    await db('users').where({ id: user.id }).update({ email_verified_at: new Date() });
+    await assert.rejects(service.changeStatus('admin', user.id, { status: 'active' }), { code: 'INVALID_TRANSITION' });
     assert.deepEqual(await migrateMySQL(db), []);
+  } finally { await db.destroy(); }
+});
+
+test('pending student approval requires completed registration and never fabricates consent or credentials', async () => {
+  const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+  try {
+    await migrateMySQL(db);
+    const [admin] = await db('users').insert({ name: 'Admin', email: 'approval-admin@example.test', role: 'admin', approval_status: 'approved', email_verified_at: new Date() });
+    const [student] = await db('users').insert({ name: 'Applicant', email: 'applicant@example.test', role: 'student', approval_status: 'pending', email_verified_at: new Date() });
+    const service = createAdminAccountService(db, { authenticateAdmin: async (_trx, context) => ({ id: admin, recent: context === 'recent' }) });
+    const approve = () => service.changeStatus('recent', student, { status: 'active' });
+    await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
+    await db('account_secrets').insert({ user_id: student, password_hash: 'existing-recipient-owned-hash' });
+    await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
+    await db('account_registration_details').insert({ user_id: student, username: 'applicant', subject: 'Mathematics', terms_version: 'smarttutor-terms-v1', terms_accepted_at: new Date() });
+    const registration = await db('account_registration_details').where({ user_id: student }).first();
+    await assert.rejects(service.changeStatus('stale', student, { status: 'active' }), { code: 'REAUTH_REQUIRED' });
+    await approve();
+    assert.equal((await db('users').where({ id: student }).first()).approval_status, 'approved');
+    assert.deepEqual(await db('account_registration_details').where({ user_id: student }).first(), registration);
+    assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, 'existing-recipient-owned-hash');
+    assert.equal((await db('sessions').where({ user_id: student })).length, 0);
+    assert.equal((await db('email_outbox').where({ user_id: student })).length, 0);
+    assert.equal((await db('account_status_events').where({ user_id: student })).length, 1);
   } finally { await db.destroy(); }
 });

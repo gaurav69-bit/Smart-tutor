@@ -330,6 +330,39 @@ test("approval waits for server and reauthentication never automatically retries
   ).toBeVisible();
 });
 
+test("student approval is available after verification while enrolled students retain activation", async ({ page }, info) => {
+  const server = await fixture(page, "admin", (req, path, state) => {
+    if (path === "/admin/users") return json(200, [
+      { id: 3, name: "Registered Student", email: "registered@example.test", role: "student", verified: true, status: state.status },
+      { id: 4, name: "Unverified Student", email: "unverified@example.test", role: "student", verified: false, status: "pending" },
+      { id: 5, name: "Enrolled Student", email: "enrolled@example.test", role: "student", verified: false, enrolled: true, status: "pending" },
+    ]);
+    if (path === "/admin/users/3") {
+      expect(req.method()).toBe("PATCH");
+      expect(req.postDataJSON()).toEqual({ status: "active" });
+      state.status = "active";
+      return json(200, { message: "Account change accepted." });
+    }
+  });
+  await page.goto("/#/dashboard/users");
+  const registered = page.getByRole("row").filter({ hasText: "registered@example.test" });
+  const unverified = page.getByRole("row").filter({ hasText: "unverified@example.test" });
+  const enrolled = page.getByRole("row").filter({ hasText: "enrolled@example.test" });
+  await expect(registered.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+  await expect(unverified.getByText("Email verification required before approval")).toBeVisible();
+  await expect(unverified.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(enrolled.getByRole("button", { name: "Issue activation", exact: true })).toBeVisible();
+  await expect(enrolled.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`student-approval-${width}.png`), fullPage: true });
+  }
+  await registered.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(registered.getByRole("button", { name: "Suspend", exact: true })).toBeVisible();
+  expect(server.status).toBe("active");
+});
+
 test("identity dialog supports Escape and restores focus", async ({ page }) => {
   await fixture(page, "admin");
   await page.goto("/#/dashboard/operations");
