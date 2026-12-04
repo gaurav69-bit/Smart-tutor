@@ -45,6 +45,20 @@ export async function exerciseAdminHttp(db) {
     assert.equal((await request('/auth/reauth','POST',{password},a.cookie)).status,200);
     assert.equal((await change(tutor,'active',a.cookie,'','https://evil.example.test')).status,403);
     assert.equal((await change(tutor,'active')).status,200);
+    const applicant=await add('registered-student-http','student','pending');
+    await db('account_registration_details').insert({user_id:applicant,username:'registered_student_http',subject:'Mathematics',terms_version:'smarttutor-terms-v1',terms_accepted_at:new Date(now)});
+    await db('account_secrets').insert({user_id:applicant,password_hash:await hashPassword('Synthetic-Student-Password')});
+    assert.equal((await change(applicant,'active',s.cookie)).status,403);
+    await db('users').where({id:applicant}).update({email_verified_at:null});
+    assert.equal((await change(applicant,'active')).status,409);
+    await db('users').where({id:applicant}).update({email_verified_at:new Date(now)});
+    assert.equal((await change(applicant,'active')).status,200);
+    assert.equal((await db('users').where({id:applicant}).first()).approval_status,'approved');
+    const approval=await db('account_status_events').where({user_id:applicant}).first();
+    assert.equal(approval.actor_id,admin);
+    assert.equal(approval.previous_status,'pending');
+    assert.equal(approval.new_status,'approved');
+    assert.equal((await change(applicant,'active')).status,409);
     await db('otp_challenges').insert({user_id:student,purpose:'login:admin-http',challenge_hash:'9'.repeat(64),expires_at:new Date(now+60000)});
     assert.equal((await change(student,'suspended')).status,200);
     assert.ok((await db('sessions').where({id:s.tokenHash}).first()).revoked_at);
@@ -56,6 +70,7 @@ export async function exerciseAdminHttp(db) {
     const pending=await db('users').where({email:input.email}).first();
     assert.equal(pending.approval_status,'pending');
     assert.equal(await db('account_secrets').where({user_id:pending.id}).first(),undefined);
+    assert.equal((await change(pending.id,'active')).status,409);
     assert.equal((await request('/admin/students','POST',input,a.cookie)).status,409);
     now+=300000;
     assert.equal((await change(student,'suspended')).status,428);

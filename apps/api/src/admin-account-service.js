@@ -104,8 +104,19 @@ export function createAdminAccountService(db, { authenticateAdmin, validateSubje
           throw fail('FORBIDDEN', 'Account cannot be managed through this operation');
         }
         const previous = target.approval_status;
+        let registeredStudentApproval = false;
+        if (previous === 'pending' && target.role === 'student' && next === 'approved') {
+          // Enrolled students must accept their own activation invitation. Only
+          // completed self-registration may be approved directly by an admin.
+          const enrolment = await trx('student_enrolments').where({ user_id: userId }).first();
+          const registration = await trx('account_registration_details').where({ user_id: userId }).first();
+          const secret = await trx('account_secrets').where({ user_id: userId }).first();
+          registeredStudentApproval = !enrolment && Boolean(registration?.terms_accepted_at &&
+            registration.terms_version && secret?.password_hash);
+        }
         const permitted =
           (previous === 'pending' && target.role === 'tutor' && ['approved', 'rejected'].includes(next)) ||
+          registeredStudentApproval ||
           (previous === 'approved' && next === 'suspended') ||
           (previous === 'suspended' && next === 'approved');
         if (!permitted) throw fail('INVALID_TRANSITION', 'Account status transition is not permitted');
