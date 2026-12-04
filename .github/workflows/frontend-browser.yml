@@ -71,6 +71,7 @@ jobs:
         run: |
           cp -R src/. .integration-backend/src/
           cp -R public/. .integration-backend/public/
+          cp tests/frontend/week5.spec.js .integration-backend/tests/frontend/
           cp tests/frontend/week5-feedback.spec.js .integration-backend/tests/frontend/
           cp tests/backend-browser/st24-activation.spec.js .integration-backend/tests/frontend/
           if [ "${{ matrix.kind }}" = "candidate" ]; then
