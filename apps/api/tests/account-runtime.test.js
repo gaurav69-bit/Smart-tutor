@@ -34,7 +34,7 @@ async function exerciseRuntime(t, db) {
     const { account } = await registered.json();
     const details = await db('account_registration_details').where({ user_id: account.id }).first();
     assert.equal(details.username, payload.username);
-    assert.equal(details.subject, 'Maths');
+    assert.equal(details.subject, 'Mathematics');
     assert.equal(details.terms_version, 'smarttutor-terms-v1');
     assert.ok(details.terms_accepted_at);
     assert.equal(details.address, role === 'student' ? payload.address : null);
