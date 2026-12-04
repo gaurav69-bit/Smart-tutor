@@ -77,11 +77,14 @@ export function Avatar({
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [person.id, person.photo, revision]);
+  // The private endpoint resolves the owner from the session. Scope its cache
+  // key to the account so a new session cannot reuse another owner's image.
+  const imageVersion = privatePhoto ? `${person.id}:${revision}` : revision;
   return person.photo && !failed ? (
     <img
       className={`avatar avatar-photo ${large ? "large" : ""}`}
       alt={person.name}
-      src={`${apiBase}${privatePhoto ? "/profile/photo" : `/users/${encodeURIComponent(person.id)}/photo`}?v=${revision}`}
+      src={`${apiBase}${privatePhoto ? "/profile/photo" : `/users/${encodeURIComponent(person.id)}/photo`}?v=${encodeURIComponent(imageVersion)}`}
       onError={() => setFailed(true)}
     />
   ) : (

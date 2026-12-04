@@ -8,12 +8,16 @@ import Admin from "./Admin.jsx";
 import RolePage from "./RolePage.jsx";
 import { Avatar } from "./Tutors.jsx";
 export default function Workspace() {
-  const { account } = useSession();
+  const { account, photoRevision } = useSession();
   return (
     <div className="container portal">
       <aside className="sidebar">
         <div className="sidebar-person">
-          <Avatar person={account} />
+          <Avatar
+            person={{ ...account, photo: ["student", "tutor"].includes(account.role) }}
+            privatePhoto
+            revision={photoRevision}
+          />
           <div>
             <b>{account.name}</b>
             <small>{account.role} space</small>

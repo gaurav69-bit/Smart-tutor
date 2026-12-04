@@ -251,7 +251,7 @@ test("photo type/size failures prevent requests and server rejection stays visib
   });
   await page.getByRole("button", { name: "Upload photo", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("no larger than 3 MB");
-  expect(server.calls.filter((c) => c.path === "/profile/photo")).toHaveLength(
+  expect(server.calls.filter((c) => c.path === "/profile/photo" && c.method === "POST")).toHaveLength(
     0,
   );
   await input.setInputFiles({
@@ -264,7 +264,7 @@ test("photo type/size failures prevent requests and server rejection stays visib
   });
   await page.getByRole("button", { name: "Upload photo", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("file is too large");
-  expect(server.calls.filter((c) => c.path === "/profile/photo")).toHaveLength(
+  expect(server.calls.filter((c) => c.path === "/profile/photo" && c.method === "POST")).toHaveLength(
     1,
   );
 });
