@@ -30,10 +30,16 @@ export function SessionProvider({ children }) {
         : previous,
     );
   }, []);
-  const refresh = useCallback(async (signal) => {
+  const refresh = useCallback(async (signal, { background = false } = {}) => {
     if (pendingOtp.current) return;
     const current = ++generation.current;
-    setState({ status: "loading", account: null, error: "" });
+    // Native file pickers return focus to the window. Recheck the session
+    // without unmounting a confirmed owner's form or discarding its FileList.
+    setState((previous) =>
+      background && previous.status === "authenticated"
+        ? { ...previous, revalidating: true }
+        : { status: "loading", account: null, error: "" },
+    );
     try {
       const account = safeAccount(
         await accountRequest("me", undefined, { signal }),
@@ -53,7 +59,8 @@ export function SessionProvider({ children }) {
     const controller = new AbortController();
     refresh(controller.signal);
     const update = () => {
-      if (document.visibilityState === "visible") refresh(controller.signal);
+      if (document.visibilityState === "visible")
+        refresh(controller.signal, { background: true });
     };
     window.addEventListener("focus", update);
     return () => {
@@ -202,5 +209,16 @@ export function RequireSession({ role, children }) {
         <p>This page is for a different account role.</p>
       </div>
     );
-  return children;
+  // Block interaction while the cookie is revalidated. Changing identities
+  // must remount the protected content so a new account inherits no draft/file.
+  return (
+    <div
+      key={`${session.account.id}:${session.account.role}`}
+      style={{ display: "contents" }}
+      inert={session.revalidating || undefined}
+      aria-busy={!!session.revalidating}
+    >
+      {children}
+    </div>
+  );
 }
