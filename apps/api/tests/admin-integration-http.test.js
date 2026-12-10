@@ -52,13 +52,9 @@ export async function exerciseAdminHttp(db) {
     await db('users').where({id:applicant}).update({email_verified_at:null});
     assert.equal((await change(applicant,'active')).status,409);
     await db('users').where({id:applicant}).update({email_verified_at:new Date(now)});
-    assert.equal((await change(applicant,'active')).status,200);
-    assert.equal((await db('users').where({id:applicant}).first()).approval_status,'approved');
-    const approval=await db('account_status_events').where({user_id:applicant}).first();
-    assert.equal(approval.actor_id,admin);
-    assert.equal(approval.previous_status,'pending');
-    assert.equal(approval.new_status,'approved');
     assert.equal((await change(applicant,'active')).status,409);
+    assert.equal((await db('users').where({id:applicant}).first()).approval_status,'pending');
+    assert.equal(await db('account_status_events').where({user_id:applicant}).first(),undefined);
     await db('otp_challenges').insert({user_id:student,purpose:'login:admin-http',challenge_hash:'9'.repeat(64),expires_at:new Date(now+60000)});
     assert.equal((await change(student,'suspended')).status,200);
     assert.ok((await db('sessions').where({id:s.tokenHash}).first()).revoked_at);

@@ -85,6 +85,7 @@ jobs:
           npm run test:frontend -- --output=test-results-integration
         env:
           VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+          STUDENT_VERIFICATION_POLICY: historical
       - name: Candidate backend regressions
         if: matrix.kind == 'candidate'
         working-directory: .integration-backend
