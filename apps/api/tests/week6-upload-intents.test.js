@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
+import {createDatabaseConnection} from '../src/database-connection.js';
 import {createHash} from 'node:crypto';
 import {migrateMySQL} from '../src/mysql-migrations.js';
 import {createResourceService} from '../src/resource-service.js';
 import {createResourceFileService,verifyResourceFileReady} from '../src/resource-file-service.js';
 
-test('ST-118 signed upload intent ownership, expiry, checksum and one-time promotion (simulated storage)',async()=>{
- const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});
+async function exercise(db){
+ const ids={},suffix=Date.now().toString(36)+Math.random().toString(36).slice(2,8);let subject;
  try{
   await migrateMySQL(db);
   let now=Date.now();
-  const ids={};
   for(const name of ['owner','other','student']){
-   [ids[name]]=await db('users').insert({name,email:name+'@intent.example.invalid',role:name==='student'?'student':'tutor',approval_status:'approved',email_verified_at:new Date(now)});
+   [ids[name]]=await db('users').insert({name,email:name+'-'+suffix+'@intent.example.invalid',role:name==='student'?'student':'tutor',approval_status:'approved',email_verified_at:new Date(now)});
   }
-  const [subject]=await db('subjects').insert({name:'Synthetic signed uploads'});
+  [subject]=await db('subjects').insert({name:'Synthetic signed uploads '+suffix});
   await db('profile_subjects').insert({user_id:ids.owner,subject_id:subject});
   const objects=new Map(),puts=[],signed=[],downloads=[];
   const storage={
@@ -79,5 +79,21 @@ test('ST-118 signed upload intent ownership, expiry, checksum and one-time promo
   await assert.rejects(files.upload('other',small.id,1,smallBytes,'application/pdf'),{code:'NOT_FOUND'});
   await r.publish('owner',small.id,2);
   assert.deepEqual(await offline.upload('owner',small.id,1,smallBytes,'application/pdf'),results[0]);
- }finally{await db.destroy();}
+ }finally{
+  try{
+   if(subject)await db.transaction(async t=>{
+    const resources=(await t('learning_resources').where({subject_id:subject}).select('id')).map(x=>x.id);
+    for(const table of ['resource_upload_intents','resource_files','resource_views','resource_events'])await t(table).whereIn('resource_id',resources).del();
+    await t('learning_resources').whereIn('id',resources).del();
+    await t('profile_subjects').where({subject_id:subject}).del();
+    await t('subjects').where({id:subject}).del();
+   });
+   if(Object.keys(ids).length)await db('users').whereIn('id',Object.values(ids)).del();
+  }finally{await db.destroy();}
+ }
+}
+test('ST-118 signed upload intent ownership, expiry, checksum and one-time promotion (simulated storage)',async()=>exercise(knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true})));
+test('ST-118 upload receipt replay on disposable MySQL (simulated storage)',{skip:process.env.TEST_MYSQL!=='1'},async()=>{
+ if(process.env.DB_CLIENT!=='mysql2'||process.env.DB_NAME!=='smarttutor_test'||process.env.DB_HOST!=='127.0.0.1')throw Error('Disposable loopback MySQL required');
+ await exercise(createDatabaseConnection());
 });
