@@ -689,13 +689,11 @@ test("multipart retry keeps content identity; changed bytes generate a new ident
     );
   });
   const form = page.getByRole("form", { name: "Upload draft file" });
-  await form
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "same.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-one"),
-    });
+  await form.locator("input[type=file]").setInputFiles({
+    name: "same.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-one"),
+  });
   await form.getByRole("button", { name: "Upload file", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("unavailable");
   await form.getByRole("button", { name: "Upload file", exact: true }).click();
@@ -704,13 +702,11 @@ test("multipart retry keeps content identity; changed bytes generate a new ident
   await expect(
     form.getByRole("button", { name: "Upload file", exact: true }),
   ).toBeEnabled();
-  await form
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "same.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-two"),
-    });
+  await form.locator("input[type=file]").setInputFiles({
+    name: "same.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-two"),
+  });
   reject = false;
   await form.getByRole("button", { name: "Upload file", exact: true }).click();
   await expect.poll(() => keys.length).toBe(3);
@@ -802,4 +798,152 @@ test("lost finalization response retries the same intent and receipt without a s
   });
   expect(keys[1].key).toBe(keys[2].key);
   expect(keys[0].key).not.toBe(keys[1].key);
+});
+
+test("duration-only booking lists populate assignment times and support keyboard confirmation", async ({
+  page,
+}) => {
+  const state = await fixture(page, "admin");
+  await page.route("**/api/booking-requests", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill(
+          response({
+            items: [
+              {
+                id: 1,
+                status: "pending",
+                student_id: 2,
+                subject_id: 1,
+                starts_at: "2027-05-05T00:00:00Z",
+                duration_minutes: 60,
+                goals: "Duration contract",
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 12,
+          }),
+        )
+      : route.fallback(),
+  );
+  await page.goto("/#/dashboard/sessions");
+  const form = page.getByRole("form", { name: "Assign request 1" });
+  const start = await form.getByLabel("Assigned start").inputValue(),
+    end = await form.getByLabel("Assigned end").inputValue();
+  expect(Date.parse(end) - Date.parse(start)).toBe(3600000);
+  await form.getByLabel("Approved tutor ID").fill("3");
+  const submit = form.getByRole("button", {
+    name: "Assign tutor",
+    exact: true,
+  });
+  await submit.focus();
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Keep editing" })
+    .press("Enter");
+  await expect(submit).toBeFocused();
+  expect(state.requests.filter((r) => r.method === "POST")).toHaveLength(0);
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .press("Enter");
+  await expect
+    .poll(() =>
+      state.requests.some(
+        (r) => r.path === "/api/admin/sessions" && r.method === "POST",
+      ),
+    )
+    .toBe(true);
+  const body = JSON.parse(
+    state.requests.find((r) => r.path === "/api/admin/sessions").body,
+  );
+  expect(Date.parse(body.ends_at) - Date.parse(body.starts_at)).toBe(3600000);
+  const safe = await page.evaluate(async () => {
+    const { bookingEnd } = await import("/src/api/bookings.js");
+    const start = { starts_at: "2027-05-05T00:00:00Z" };
+    return [
+      bookingEnd({ ...start, duration_minutes: 0 }),
+      bookingEnd({ ...start, duration_minutes: 1441 }),
+      bookingEnd({ ...start, duration_minutes: 1.5 }),
+      bookingEnd({ ...start, ends_at: "invalid", duration_minutes: 60 }),
+      bookingEnd({ starts_at: "invalid", duration_minutes: 60 }),
+    ].every((x) => x === undefined);
+  });
+  expect(safe).toBe(true);
+});
+
+test("administrator change resolution accepts the actual scheduling session response", async ({
+  page,
+}) => {
+  const state = await fixture(page, "admin");
+  await page.route("**/api/sessions", (route) =>
+    route.fulfill(
+      response({
+        items: [
+          {
+            id: 2,
+            status: "scheduled",
+            student_id: 2,
+            tutor_id: 3,
+            subject_id: 1,
+            version: 1,
+            starts_at: "2027-05-05T00:00:00Z",
+            ends_at: "2027-05-05T01:00:00Z",
+            changes: [{ id: 9, kind: "cancel", status: "pending" }],
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 12,
+      }),
+    ),
+  );
+  await page.route("**/api/admin/sessions/2/changes/9/resolve", (route) =>
+    route.fulfill(
+      response({
+        id: 2,
+        request_id: 1,
+        student_id: 2,
+        tutor_id: 3,
+        subject_id: 1,
+        starts_at: "2027-05-05T00:00:00Z",
+        ends_at: "2027-05-05T01:00:00Z",
+        status: "cancelled",
+        version: 2,
+        attendance: null,
+      }),
+    ),
+  );
+  await page.goto("/#/dashboard/sessions");
+  await page.getByRole("button", { name: "View session 2" }).click();
+  const form = page.getByRole("form", { name: "Review change 9" });
+  await form.getByLabel("Reason").fill("Accept cancellation");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
+  await expect(page.getByRole("form", { name: "Review change 9" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const rejected = await page.evaluate(async () => {
+    const { mutationConfirmation } = await import(
+      "/src/api/mutationContracts.js"
+    );
+    try {
+      mutationConfirmation(
+        "/admin/sessions/2/changes/9/resolve",
+        "POST",
+        { decision: "approve" },
+        { id: 9, status: "approved" },
+      );
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(rejected).toBe(true);
 });

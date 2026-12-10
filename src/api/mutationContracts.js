@@ -34,12 +34,15 @@ export function mutationConfirmation(path, method, body, r) {
   else if (/^\/sessions\/\d+\/change-requests$/.test(path))
     valid = state(["pending"]);
   else if (
-    (m = path.match(/^\/admin\/sessions\/\d+\/changes\/(\d+)\/resolve$/))
+    (m = path.match(/^\/admin\/sessions\/(\d+)\/changes\/\d+\/resolve$/))
   )
-    valid = state(
-      [body.decision === "approve" ? "approved" : "rejected"],
-      m[1],
-    );
+    valid =
+      state(
+        body.decision === "approve"
+          ? ["scheduled", "cancelled"]
+          : ["scheduled"],
+        m[1],
+      ) && id(r.version);
   else if ((m = path.match(/^\/admin\/sessions\/(\d+)\/complete$/)))
     valid = state(["completed"], m[1]);
   else if (/^\/resources\/\d+\/files$/.test(path)) {

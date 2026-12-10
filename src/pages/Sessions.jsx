@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { bookingEnd } from "../api/bookings.js";
 import { useSession } from "../auth/Session.jsx";
 import { useResource } from "../api/services.js";
 import { parseSubjects, parseTutors } from "./Tutors.jsx";
@@ -131,7 +132,7 @@ export default function Sessions({ book = false }) {
                   <h3>Request #{r.id}</h3>
                   <p>{r.goals || "Learning goals not supplied"}</p>
                   <p>
-                    {localTime(r.starts_at)} to {localTime(r.ends_at)}
+                    {localTime(r.starts_at)} to {localTime(bookingEnd(r))}
                   </p>
                   <p>Status: {r.status}</p>
                   {r.status === "pending" &&
@@ -158,12 +159,16 @@ export default function Sessions({ book = false }) {
                         },
                         {
                           ...timeField("ends_at", "Assigned end"),
-                          defaultValue: deviceTime(r.ends_at),
+                          defaultValue: deviceTime(bookingEnd(r)),
                         },
                       ]}
                       transform={(d) => {
                         const v = range(d);
-                        return { ...v, booking_request_id: r.id, tutor_id: identifier(v.tutor_id) };
+                        return {
+                          ...v,
+                          booking_request_id: r.id,
+                          tutor_id: identifier(v.tutor_id),
+                        };
                       }}
                       onSuccess={refresh}
                       confirm
