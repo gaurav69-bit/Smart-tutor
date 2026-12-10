@@ -1077,3 +1077,56 @@ test("signed checksum contradiction blocks the PUT before sending file bytes", a
   expect(error).toContain("does not match");
   expect(puts).toBe(0);
 });
+
+test("default database-only upload scope blocks larger PDFs without a request", async ({
+  page,
+}) => {
+  test.skip(
+    !!process.env.VITE_RESOURCE_STORAGE_ORIGIN,
+    "Checks the default database-only scope.",
+  );
+  const state = await fixture(page, "tutor");
+  await page.route("**/api/resources?**", (route) =>
+    route.fulfill(
+      response({
+        items: [
+          {
+            id: 4,
+            tutor_id: 2,
+            title: "Database PDF draft",
+            description: "Synthetic scope check",
+            type: "pdf",
+            status: "draft",
+            version: 1,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 12,
+      }),
+    ),
+  );
+  await page.goto("/#/dashboard/resources");
+  await page.getByRole("button", { name: "Open resource 4" }).click();
+  const form = page.getByRole("form", { name: "Upload draft file" });
+  await expect(form).toContainText("PDF (up to 3 MiB)");
+  await form
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "too-large.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(3145729),
+    });
+  await form.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Larger PDF uploads are not enabled",
+  );
+  expect(
+    state.requests.some(
+      (r) => r.method === "POST" && r.path.includes("/resources/4/"),
+    ),
+  ).toBe(false);
+  expect(
+    await form.locator("input[type=file]").evaluate((el) => el.files[0].name),
+  ).toBe("too-large.pdf");
+});
