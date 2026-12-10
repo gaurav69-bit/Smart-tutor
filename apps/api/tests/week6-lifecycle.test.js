@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
+import {createDatabaseConnection} from '../src/database-connection.js';
 import sharp from 'sharp';
 import {migrateMySQL} from '../src/mysql-migrations.js';
 import {createSchedulingService} from '../src/scheduling-service.js';
 import {createResourceService} from '../src/resource-service.js';
 import {createResourceFileService,verifyResourceFileReady} from '../src/resource-file-service.js';
 const now=Date.UTC(2027,0,1),start=now+86400000,end=start+3600000;
-async function fixture(){
- const db=knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});
+async function fixture(existing){
+ const db=existing||knex({client:'better-sqlite3',connection:{filename:':memory:'},useNullAsDefault:true});
  await migrateMySQL(db);
  const ids={};
+ const suffix=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  for(const [name,role] of [['admin','admin'],['tutor','tutor'],['otherTutor','tutor'],['student','student'],['otherStudent','student']]){
-  [ids[name]]=await db('users').insert({name,email:name+'@example.invalid',role,approval_status:'approved',email_verified_at:new Date(now)});
+  [ids[name]]=await db('users').insert({name,email:name+'-'+suffix+'@example.invalid',role,approval_status:'approved',email_verified_at:new Date(now)});
  }
- const [subject]=await db('subjects').insert({name:'Synthetic Week 6'});
+ const [subject]=await db('subjects').insert({name:'Synthetic Week 6 '+suffix});
  for(const u of [ids.tutor,ids.otherTutor])await db('profile_subjects').insert({user_id:u,subject_id:subject});
  await db('tutor_availability').insert({user_id:ids.tutor,starts_ms:start,ends_ms:end+7200000});
  const options={clock:()=>now,authenticateUser:async(_t,c)=>Object.hasOwn(ids,c)&&c!=='admin'?{id:ids[c]}:null,authenticateAdmin:async(_t,c)=>c==='admin'?{id:ids.admin,recent:true}:null};
@@ -64,4 +66,33 @@ test('ST-116/117 draft privacy, real image sanitisation, publish, views and admi
   await assert.rejects(files.download('student',draft.id),{code:'NOT_FOUND'});
   assert.equal((await r.list('student')).total,0);
  }finally{await db.destroy();}
+});
+
+test('ST-118 real MySQL: simultaneous assignments for same tutor and same student', {skip:process.env.TEST_MYSQL!=='1'},async()=>{
+ if(process.env.DB_CLIENT!=='mysql2'||process.env.DB_NAME!=='smarttutor_test'||process.env.DB_HOST!=='127.0.0.1')throw Error('Disposable loopback MySQL required');
+ const {db,ids,subject,options}=await fixture(createDatabaseConnection());
+ try{
+  await db('tutor_availability').insert({user_id:ids.otherTutor,starts_ms:start,ends_ms:end+7200000});
+  const service=createSchedulingService(db,options);
+  const make=async(student,tutor)=>{const [id]=await db('booking_requests').insert({student_id:student,preferred_tutor_id:tutor,subject_id:subject,starts_ms:start,ends_ms:end,goals:'Synthetic',status:'pending',created_ms:now});return id;};
+  const a=await make(ids.student,ids.tutor),b=await make(ids.otherStudent,ids.tutor);
+  const first=await Promise.allSettled([service.assign('admin',a,{tutor_id:ids.tutor}),service.assign('admin',b,{tutor_id:ids.tutor})]);
+  assert.equal(first.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(first.filter(x=>x.status==='rejected'&&x.reason.code==='CONFLICT').length,1);
+  const winner=first.find(x=>x.status==='fulfilled').value;
+  const next=await make(winner.student_id,ids.otherTutor);
+  await assert.rejects(service.assign('admin',next,{tutor_id:ids.otherTutor}),{code:'CONFLICT'});
+  assert.equal(Number((await db('tutoring_sessions').where({tutor_id:ids.tutor,status:'scheduled'}).count({n:'*'}).first()).n),1);
+  assert.deepEqual(await migrateMySQL(db),[]);
+ }finally{
+  await db.transaction(async t=>{
+   const sessions=(await t('tutoring_sessions').whereIn('student_id',[ids.student,ids.otherStudent]).select('id')).map(x=>x.id);
+   for(const table of ['session_reminder_intents','session_change_requests','session_events'])await t(table).whereIn('session_id',sessions).del();
+   await t('tutoring_sessions').whereIn('id',sessions).del();
+   await t('booking_requests').whereIn('student_id',[ids.student,ids.otherStudent]).del();
+   for(const table of ['tutor_availability','profile_subjects'])await t(table).whereIn('user_id',Object.values(ids)).del();
+   await t('subjects').where({id:subject}).del();
+   await t('users').whereIn('id',Object.values(ids)).del();
+  });await db.destroy();
+ }
 });
