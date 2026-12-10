@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useSession } from "../auth/Session.jsx";
 import { uploadResourceFile } from "../api/resourceFiles.js";
-import { apiBase } from "../api/services.js";
+import ResourceDownload from "../components/ResourceDownload.jsx";
 import { identifier, useLearning } from "../api/learning.js";
 import {
   Command,
@@ -68,7 +68,7 @@ export default function LearningResources() {
       <h1>Learning resources</h1>
       <p>
         Explore published teaching materials. Files remain protected by your
-        account and course permissions.
+        assigned subjects and account permissions.
       </p>
       <form
         className="panel learning-filters"
@@ -180,14 +180,11 @@ export default function LearningResources() {
           <p>{selected.description}</p>
           {Number.isSafeInteger(Number(selected.file_id)) &&
           Number(selected.file_id) > 0 ? (
-            <a
-              className="btn secondary"
-              href={`${apiBase}/resources/${identifier(selected.id)}/files/${identifier(selected.file_id)}`}
-              download
-              rel="noreferrer"
-            >
-              Download authorised file
-            </a>
+            <ResourceDownload
+              key={`${selected.id}-${selected.file_id}`}
+              resourceId={selected.id}
+              fileId={selected.file_id}
+            />
           ) : (
             <p>No downloadable file is currently supplied by the service.</p>
           )}

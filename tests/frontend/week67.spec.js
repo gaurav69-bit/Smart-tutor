@@ -1110,13 +1110,11 @@ test("default database-only upload scope blocks larger PDFs without a request", 
   await page.getByRole("button", { name: "Open resource 4" }).click();
   const form = page.getByRole("form", { name: "Upload draft file" });
   await expect(form).toContainText("PDF (up to 3 MiB)");
-  await form
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "too-large.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.alloc(3145729),
-    });
+  await form.locator("input[type=file]").setInputFiles({
+    name: "too-large.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(3145729),
+  });
   await form.getByRole("button", { name: "Upload file", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Larger PDF uploads are not enabled",
@@ -1129,4 +1127,73 @@ test("default database-only upload scope blocks larger PDFs without a request", 
   expect(
     await form.locator("input[type=file]").evaluate((el) => el.files[0].name),
   ).toBe("too-large.pdf");
+});
+
+test("protected downloads explain permission errors and recover on a verified file response", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.route("**/api/resources?**", (route) =>
+    route.fulfill(
+      response({
+        items: [
+          {
+            id: 4,
+            tutor_id: 3,
+            title: "Protected lesson",
+            description: "Synthetic download check",
+            type: "pdf",
+            status: "published",
+            version: 2,
+            file_id: 4,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 12,
+      }),
+    ),
+  );
+  let allowed = false;
+  await page.route("**/api/resources/4/files/4", (route) =>
+    allowed
+      ? route.fulfill({
+          status: 200,
+          contentType: "application/pdf",
+          body: Buffer.from("%PDF-1.4\nFixture\n%%EOF\n"),
+        })
+      : route.fulfill(
+          response(
+            {
+              error: {
+                code: "NOT_FOUND",
+                message: "internal detail must not be rendered",
+              },
+            },
+            404,
+          ),
+        ),
+  );
+  await page.goto("/#/dashboard/resources");
+  await page.getByRole("button", { name: "Open resource 4" }).click();
+  const button = page.getByRole("button", {
+    name: "Download authorised file",
+    exact: true,
+  });
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "not available for your account",
+  );
+  await expect(
+    page.getByText("internal detail must not be rendered"),
+  ).toHaveCount(0);
+  await expect(button).toBeEnabled();
+  allowed = true;
+  const started = page.waitForEvent("download");
+  await button.click();
+  expect((await started).suggestedFilename()).toBe("resource-4.pdf");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Download started." }),
+  ).toBeVisible();
 });

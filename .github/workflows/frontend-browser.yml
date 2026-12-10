@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           # Review-only combined candidate, never a release merge/deployment.
-          ref: ead806bfb3135c25d6c3810ff9acbbb5205271b7
+          ref: cd9a3a08c24d1d03b06e1f0ecb7a8d7d4701afdd
           path: .week6-backend
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
