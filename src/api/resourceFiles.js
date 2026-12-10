@@ -106,11 +106,16 @@ export async function uploadResourceFile(
       key: `${key}:intent`,
     });
   const ticket = retry.ticket;
+  // Signed-header logic adapted from Gaurav's ead806b combined integration.
   const checksum = btoa(String.fromCharCode(...new Uint8Array(hash)));
-  if (ticket.headers && (
-    (ticket.headers["Content-Type"] && ticket.headers["Content-Type"] !== "application/pdf") ||
-    (ticket.headers["x-amz-checksum-sha256"] && ticket.headers["x-amz-checksum-sha256"] !== checksum)
-  )) throw new Error("Upload permission does not match the selected file.");
+  if (
+    ticket.headers &&
+    ((ticket.headers["Content-Type"] &&
+      ticket.headers["Content-Type"] !== "application/pdf") ||
+      (ticket.headers["x-amz-checksum-sha256"] &&
+        ticket.headers["x-amz-checksum-sha256"] !== checksum))
+  )
+    throw new Error("Upload permission does not match the selected file.");
   if (!retry.uploaded) {
     const url = validateUploadTicket(ticket, allowedOrigin);
     let response;

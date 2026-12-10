@@ -518,6 +518,9 @@ test("large PDF only confirms after direct PUT and server finalization; provider
   });
   await page.route("https://uploads.example.test/**", (route) => {
     expect(route.request().method()).toBe("PUT");
+    expect(route.request().headers()["x-amz-checksum-sha256"]).toBe(
+      Buffer.from(calls[0].body.sha256, "hex").toString("base64"),
+    );
     expect(route.request().headers().cookie).toBeUndefined();
     expect(route.request().headers()["x-amz-checksum-sha256"]).toBe(
       createHash("sha256").update(Buffer.alloc(3 * 1024 * 1024 + 1)).digest("base64"),
@@ -1025,4 +1028,56 @@ test("initial enrolment blocks known duplicates and fifth units before a request
   await submit("5");
   await expect.poll(() => enrolled).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("signed checksum contradiction blocks the PUT before sending file bytes", async ({
+  page,
+}) => {
+  await fixture(page, "tutor");
+  let puts = 0;
+  await page.route("**/api/resources/4/upload-intents", (route) =>
+    route.fulfill(
+      response({
+        intent_id: "11111111-1111-4111-8111-111111111111",
+        url: "https://uploads.example.test/file",
+        expires_at: new Date(Date.now() + 240000).toISOString(),
+        headers: {
+          "Content-Type": "application/pdf",
+          "x-amz-checksum-sha256": "contradictory-checksum",
+        },
+      }),
+    ),
+  );
+  await page.route("https://uploads.example.test/**", (route) => {
+    puts++;
+    return route.fulfill({ status: 200, body: "" });
+  });
+  await page.goto("/#/dashboard/resources");
+  const error = await page.evaluate(async () => {
+    const { uploadResourceFile } = await import("/src/api/resourceFiles.js");
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([new Uint8Array(3145729)], "fixture.pdf", {
+        type: "application/pdf",
+      }),
+    );
+    try {
+      await uploadResourceFile(
+        { id: 4, version: 1, type: "pdf" },
+        form,
+        {
+          signal: new AbortController().signal,
+          key: "checksum-fixture",
+          retry: {},
+        },
+        "https://uploads.example.test",
+      );
+      return null;
+    } catch (e) {
+      return e.message;
+    }
+  });
+  expect(error).toContain("does not match");
+  expect(puts).toBe(0);
 });
