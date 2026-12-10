@@ -72,6 +72,25 @@ async function exercise(db) {
     await assert.rejects(scheduling.reviewChange(owner, assigned.id, change.id, { decision: 'approve', reason: 'Synthetic' }), { code: 'FORBIDDEN' });
     const changed = await scheduling.reviewChange(admin, assigned.id, change.id, { decision: 'approve', reason: 'Synthetic' });
     assert.equal(changed.starts_at, '2026-04-04T16:30:00.000Z');
+    const race = await Promise.allSettled([
+      service.withdraw(other, competing.id),
+      scheduling.assign(admin, competing.id, { tutor_id: tutor.id })
+    ]);
+    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(race.find(result => result.status === 'rejected').reason.code, 'CONFLICT');
+    const racedRequest = await db('booking_requests').where({ id: competing.id }).first();
+    const racedSession = await db('tutoring_sessions').where({ request_id: competing.id }).first();
+    assert.equal(Boolean(racedSession), racedRequest.status === 'assigned');
+    assert.ok(['withdrawn', 'assigned'].includes(racedRequest.status));
+    const cancellable = racedSession ?? await scheduling.assign(admin, (
+      await service.request(other, input)
+    ).id, { tutor_id: tutor.id });
+    const cancellation = await scheduling.requestChange(other, cancellable.id, {
+      kind: 'cancel', reason: 'Synthetic'
+    });
+    assert.equal((await scheduling.reviewChange(admin, cancellable.id, cancellation.id, {
+      decision: 'approve', reason: 'Synthetic'
+    })).status, 'cancelled');
     now = Date.parse(changed.ends_at);
     assert.equal(await confirmAdminPassword(admin, password), true);
     assert.equal((await scheduling.complete(admin, assigned.id, { attendance: 'attended', reason: 'Synthetic' })).status, 'completed');
