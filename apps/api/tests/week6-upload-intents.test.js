@@ -52,9 +52,16 @@ test('ST-118 signed upload intent ownership, expiry, checksum and one-time promo
   assert.equal(attached.version,2);assert.equal(puts.length,1);assert.ok(puts[0].startsWith('private/'));
   assert.equal(objects.has(staging),false);
   assert.equal(digest(objects.get(puts[0])),input.sha256);
-  await assert.rejects(files.finishPdf('owner',a.id,1,good.intent_id),{code:'CONFLICT'});
+  assert.deepEqual(await files.finishPdf('owner',a.id,1,good.intent_id),attached);
+  assert.equal(puts.length,1);
+  await assert.rejects(files.finishPdf('other',a.id,1,good.intent_id),{code:'NOT_FOUND'});
   await assert.rejects(files.download('student',a.id),{code:'NOT_FOUND'});
   await r.publish('owner',a.id,2);
+  now+=300001;
+  assert.deepEqual(await files.finishPdf('owner',a.id,1,good.intent_id),attached);
+  const offline=createResourceFileService(db,options);
+  assert.deepEqual(await offline.finishPdf('owner',a.id,1,good.intent_id),attached);
+  assert.equal(puts.length,1);
   assert.equal((await files.download('student',a.id)).expires_in,60);
   assert.equal(downloads[0].key,puts[0]);
   assert.equal(downloads[0].expiresIn,60);
