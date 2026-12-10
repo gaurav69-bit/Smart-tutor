@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
+import { createDatabaseConnection } from '../src/database-connection.js';
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { createSchedulingService } from '../src/scheduling-service.js';
 import { createAdminAuthAdapter } from '../src/admin-auth-adapter.js';
@@ -8,22 +9,21 @@ import { hashPassword } from '../src/auth/password.js';
 import { authenticateProfileUser } from '../src/profile-session-adapter.js';
 import { createStudentBookingService } from '../src/student-booking-service.js';
 
-test('ST-79/80 pending booking and withdrawal preserve ownership and history', async () => {
-  const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+async function exercise(db) {
   try {
     await migrateMySQL(db);
     async function account(role, name) {
       const [id] = await db('users').insert({
-        name, email: name+'@example.test', role, approval_status: 'approved', email_verified_at: new Date()
+        name, email: name+'@booking-week6.example.test', role, approval_status: 'approved', email_verified_at: new Date()
       });
-      const sessionHash = String(id).padStart(64, '0');
+      const sessionHash = 'beef' + String(id).padStart(60, '0');
       await db('sessions').insert({ id: sessionHash, user_id: id, expires_at: new Date('2026-12-31T00:00:00Z') });
       return { id, sessionHash };
     }
     const owner = await account('student', 'owner');
     const other = await account('student', 'other');
     const tutor = await account('tutor', 'tutor');
-    const [subject] = await db('subjects').insert({ name: 'Mathematics' });
+    const [subject] = await db('subjects').insert({ name: 'Booking Week 6 Mathematics' });
     await db('profile_subjects').insert({ user_id: tutor.id, subject_id: subject });
     let now = Date.parse('2026-01-01T00:00:00Z');
     const clock = () => now;
@@ -79,4 +79,13 @@ test('ST-79/80 pending booking and withdrawal preserve ownership and history', a
   } finally {
     await db.destroy();
   }
+}
+test('ST-79/80 pending booking and withdrawal preserve ownership and history on SQLite', async () => {
+  await exercise(knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true }));
+});
+
+test('ST-79–82 student booking lifecycle on disposable MySQL', { skip: process.env.TEST_MYSQL !== '1' }, async () => {
+  if (process.env.DB_HOST !== '127.0.0.1' || process.env.DB_NAME !== 'smarttutor_test' ||
+      process.env.DB_CLIENT !== 'mysql2') throw new Error('Disposable MySQL required');
+  await exercise(createDatabaseConnection());
 });
