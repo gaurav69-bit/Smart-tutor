@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
 import { migrateMySQL } from '../src/mysql-migrations.js';
+import { hashPassword } from '../src/auth/password.js';
 import { reconcileVerifiedStudent } from '../src/self-registered-student.js';
 import { createAdminAccountService } from '../src/admin-account-service.js';
 
@@ -104,6 +105,9 @@ test('ST-177 reconciliation requires completed registration and preserves consen
     await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
     await db('account_registration_details').insert({ user_id: student, username: 'applicant', subject: 'Mathematics', terms_version: 'smarttutor-terms-v1', terms_accepted_at: new Date() });
     const registration = await db('account_registration_details').where({ user_id: student }).first();
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
+    const passwordHash = await hashPassword('SyntheticStudentPassword123!');
+    await db('account_secrets').where({ user_id: student }).update({ password_hash: passwordHash });
     const account = await db('users').where({ id: student }).first();
     for (const state of [
       { role: 'tutor' },
@@ -130,7 +134,7 @@ test('ST-177 reconciliation requires completed registration and preserves consen
     assert.equal(await reconcileVerifiedStudent(db, student), false);
     assert.equal((await db('users').where({ id: student }).first()).approval_status, 'approved');
     assert.deepEqual(await db('account_registration_details').where({ user_id: student }).first(), registration);
-    assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, 'existing-recipient-owned-hash');
+    assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, passwordHash);
     assert.equal((await db('sessions').where({ user_id: student })).length, 0);
     assert.equal((await db('email_outbox').where({ user_id: student })).length, 0);
     assert.equal((await db('account_status_events').where({ user_id: student })).length, 1);

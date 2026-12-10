@@ -1,3 +1,5 @@
+import { isSupportedPasswordHash } from './auth/password.js';
+
 // Caller holds the user lock so eligibility and the status event stay atomic.
 export async function activateVerifiedStudent(trx, user) {
   if (user?.role !== 'student' || user.approval_status !== 'pending' ||
@@ -5,7 +7,7 @@ export async function activateVerifiedStudent(trx, user) {
   if (await trx('student_enrolments').where({ user_id: user.id }).first('user_id')) return false;
   const registration = await trx('account_registration_details').where({ user_id: user.id }).first();
   const secret = await trx('account_secrets').where({ user_id: user.id }).first('password_hash');
-  if (!registration?.terms_version || !registration.terms_accepted_at || !secret?.password_hash) return false;
+  if (!registration?.terms_version || !registration.terms_accepted_at || !isSupportedPasswordHash(secret?.password_hash)) return false;
 
   const updated = await trx('users').where({ id: user.id, approval_status: 'pending' })
     .update({ approval_status: 'approved' });
