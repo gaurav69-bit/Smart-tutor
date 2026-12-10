@@ -104,6 +104,26 @@ test('ST-177 reconciliation requires completed registration and preserves consen
     await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
     await db('account_registration_details').insert({ user_id: student, username: 'applicant', subject: 'Mathematics', terms_version: 'smarttutor-terms-v1', terms_accepted_at: new Date() });
     const registration = await db('account_registration_details').where({ user_id: student }).first();
+    const account = await db('users').where({ id: student }).first();
+    for (const state of [
+      { role: 'tutor' },
+      { email_verified_at: null },
+      { approval_status: 'suspended' },
+      { approval_status: 'rejected' }
+    ]) {
+      await db('users').where({ id: student }).update(state);
+      assert.equal(await reconcileVerifiedStudent(db, student), false);
+      await db('users').where({ id: student }).update({
+        role: account.role, email_verified_at: account.email_verified_at,
+        approval_status: account.approval_status
+      });
+    }
+    await db('student_enrolments').insert({
+      user_id: student, actor_id: admin, username: 'applicant',
+      date_of_birth: '2000-01-01', address: 'Synthetic address', subject_ids: '[1]'
+    });
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
+    await db('student_enrolments').where({ user_id: student }).del();
     await assert.rejects(service.changeStatus('stale', student, { status: 'active' }), { code: 'REAUTH_REQUIRED' });
     await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
     assert.equal(await reconcileVerifiedStudent(db, student), true);
