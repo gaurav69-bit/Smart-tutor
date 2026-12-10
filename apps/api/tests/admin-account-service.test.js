@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
 import { migrateMySQL } from '../src/mysql-migrations.js';
+import { reconcileVerifiedStudent } from '../src/self-registered-student.js';
 import { createAdminAccountService } from '../src/admin-account-service.js';
 
 test('ST-109 admin service enforces role, recent authentication and audited transitions', async () => {
@@ -90,7 +91,7 @@ test('ST-109 enrolment requires recent administrator and creates no consent or c
   } finally { await db.destroy(); }
 });
 
-test('pending student approval requires completed registration and never fabricates consent or credentials', async () => {
+test('ST-177 reconciliation requires completed registration and preserves consent and credentials', async () => {
   const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
   try {
     await migrateMySQL(db);
@@ -104,7 +105,9 @@ test('pending student approval requires completed registration and never fabrica
     await db('account_registration_details').insert({ user_id: student, username: 'applicant', subject: 'Mathematics', terms_version: 'smarttutor-terms-v1', terms_accepted_at: new Date() });
     const registration = await db('account_registration_details').where({ user_id: student }).first();
     await assert.rejects(service.changeStatus('stale', student, { status: 'active' }), { code: 'REAUTH_REQUIRED' });
-    await approve();
+    await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
+    assert.equal(await reconcileVerifiedStudent(db, student), true);
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
     assert.equal((await db('users').where({ id: student }).first()).approval_status, 'approved');
     assert.deepEqual(await db('account_registration_details').where({ user_id: student }).first(), registration);
     assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, 'existing-recipient-owned-hash');
