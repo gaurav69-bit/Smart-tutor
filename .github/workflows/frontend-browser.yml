@@ -29,6 +29,7 @@ jobs:
       - run: npm run test:frontend
         env:
           VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+          VITE_RESOURCE_STORAGE_ORIGIN: https://uploads.example.test
       - run: npm run test:frontend -- tests/frontend/captcha-configured.spec.js --output=test-results-captcha
         env:
           VITE_TURNSTILE_SITE_KEY: synthetic-public-key
