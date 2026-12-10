@@ -55,9 +55,13 @@ async function exerciseRuntime(t, db) {
     });
     assert.equal((await post('/verify-email', { token: second.token })).status, 200);
     assert.equal(messages.length, (i + 1) * 2);
-    assert.equal((await post('/login', payload)).status, 401);
-    // Approval is an explicit action for a synthetic test account, never auto-approval.
-    await setAccountApproval(db, account.id, 'approved');
+    if (payload.role === 'tutor') {
+      assert.equal((await post('/login', payload)).status, 401);
+      await setAccountApproval(db, account.id, 'approved');
+    } else {
+      assert.equal((await db('users').where({ id: account.id }).first()).approval_status, 'approved');
+      assert.equal((await db('sessions').where({ user_id: account.id })).length, 0);
+    }
     const login = await post('/login', payload);
     assert.equal(login.status, 200);
     const cookie = login.headers.get('set-cookie').split(';')[0];

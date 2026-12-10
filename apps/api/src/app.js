@@ -1,4 +1,5 @@
 import express from 'express';
+import {mountWeek6Routes} from './week6-http-routes.js';
 import {mountStudentActivationRoutes} from './student-activation-routes.js';
 import { mountProfileRoutes } from './profile-http-routes.js';
 import { mountAvailabilityRoutes } from './availability-http-routes.js';
@@ -39,7 +40,8 @@ export function createApp(db, {
   adminIntegration,
   profileIntegration = false,
   studentActivationIntegration,
-  availabilityIntegration = false
+  availabilityIntegration = false,
+  week6Integration
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -93,6 +95,8 @@ export function createApp(db, {
   if (studentActivationIntegration) mountStudentActivationRoutes(app,{service:studentActivationIntegration,allowedOrigin,checkRateLimit});
   if (profileIntegration) mountProfileRoutes(app, db, { allowedOrigin, checkRateLimit });
   if (availabilityIntegration) mountAvailabilityRoutes(app, db, { allowedOrigin, checkRateLimit });
+
+  if (week6Integration) mountWeek6Routes(app,db,{...week6Integration,allowedOrigin,checkRateLimit});
 
   // Demo-only routes: validate submitted formats; never create accounts or sessions.
   const validationResponse = (validate) => (req, res) => {

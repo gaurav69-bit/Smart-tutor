@@ -362,7 +362,7 @@ for (const role of ["student", "tutor"]) {
       const verifiedResend = await fixture.dispatchVerificationMail();
       expect(verifiedResend.result.sent).toBe(0);
       expect(verifiedResend.messages).toHaveLength(0);
-      expect(await fixture.approve(account.email)).toBe(true);
+      if (role === "tutor") expect(await fixture.approve(account.email)).toBe(true);
       await page.goto("/#/" + role);
       await expect(page).toHaveURL(/login/);
       await page.getByLabel("Email address", { exact: true }).fill(account.email);

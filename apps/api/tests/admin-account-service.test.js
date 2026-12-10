@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import knex from 'knex';
 import { migrateMySQL } from '../src/mysql-migrations.js';
+import { hashPassword } from '../src/auth/password.js';
+import { reconcileVerifiedStudent } from '../src/self-registered-student.js';
 import { createAdminAccountService } from '../src/admin-account-service.js';
 
 test('ST-109 admin service enforces role, recent authentication and audited transitions', async () => {
@@ -90,7 +92,7 @@ test('ST-109 enrolment requires recent administrator and creates no consent or c
   } finally { await db.destroy(); }
 });
 
-test('pending student approval requires completed registration and never fabricates consent or credentials', async () => {
+test('ST-177 reconciliation requires completed registration and preserves consent and credentials', async () => {
   const db = knex({ client: 'better-sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
   try {
     await migrateMySQL(db);
@@ -103,11 +105,36 @@ test('pending student approval requires completed registration and never fabrica
     await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
     await db('account_registration_details').insert({ user_id: student, username: 'applicant', subject: 'Mathematics', terms_version: 'smarttutor-terms-v1', terms_accepted_at: new Date() });
     const registration = await db('account_registration_details').where({ user_id: student }).first();
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
+    const passwordHash = await hashPassword('SyntheticStudentPassword123!');
+    await db('account_secrets').where({ user_id: student }).update({ password_hash: passwordHash });
+    const account = await db('users').where({ id: student }).first();
+    for (const state of [
+      { role: 'tutor' },
+      { email_verified_at: null },
+      { approval_status: 'suspended' },
+      { approval_status: 'rejected' }
+    ]) {
+      await db('users').where({ id: student }).update(state);
+      assert.equal(await reconcileVerifiedStudent(db, student), false);
+      await db('users').where({ id: student }).update({
+        role: account.role, email_verified_at: account.email_verified_at,
+        approval_status: account.approval_status
+      });
+    }
+    await db('student_enrolments').insert({
+      user_id: student, actor_id: admin, username: 'applicant',
+      date_of_birth: '2000-01-01', address: 'Synthetic address', subject_ids: '[1]'
+    });
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
+    await db('student_enrolments').where({ user_id: student }).del();
     await assert.rejects(service.changeStatus('stale', student, { status: 'active' }), { code: 'REAUTH_REQUIRED' });
-    await approve();
+    await assert.rejects(approve(), { code: 'INVALID_TRANSITION' });
+    assert.equal(await reconcileVerifiedStudent(db, student), true);
+    assert.equal(await reconcileVerifiedStudent(db, student), false);
     assert.equal((await db('users').where({ id: student }).first()).approval_status, 'approved');
     assert.deepEqual(await db('account_registration_details').where({ user_id: student }).first(), registration);
-    assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, 'existing-recipient-owned-hash');
+    assert.equal((await db('account_secrets').where({ user_id: student }).first()).password_hash, passwordHash);
     assert.equal((await db('sessions').where({ user_id: student })).length, 0);
     assert.equal((await db('email_outbox').where({ user_id: student })).length, 0);
     assert.equal((await db('account_status_events').where({ user_id: student })).length, 1);

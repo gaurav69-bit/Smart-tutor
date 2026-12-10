@@ -414,6 +414,10 @@ test("Week 6 real finalization response loss replays one large PDF attachment (s
   baseURL,
 }, info) => {
   test.setTimeout(120000);
+  test.skip(
+    !process.env.VITE_RESOURCE_STORAGE_ORIGIN,
+    "Deferred large-PDF provider regression requires an explicit synthetic test origin.",
+  );
   const { createHash } = await import("node:crypto");
   const objects = new Map();
   let promoted = 0,

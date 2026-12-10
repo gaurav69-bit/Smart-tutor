@@ -2,6 +2,7 @@
 // These functions are NOT wired into Express until the team confirms the
 // registration profile/consent, approval, verification email and cookie policies.
 import { createAccount } from './account-store.js';
+import { activateVerifiedStudent } from './self-registered-student.js';
 
 const asDate = (value) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -56,18 +57,23 @@ export function createAuthPersistenceAdapters(db, { verifyPassword } = {}) {
     async consumeVerificationToken(tokenHash, { onFirstVerification } = {}) {
       if (typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/.test(tokenHash)) return false;
       return db.transaction(async (trx) => {
+        const candidate = await trx('email_verifications').where({ token_hash: tokenHash }).first('user_id');
+        if (!candidate) return false;
+        const user = trx('users').where({ id: candidate.user_id });
+        const account = await user.clone().forUpdate().first();
+        if (!account) return false;
         const record = await trx('email_verifications')
-          .where({ token_hash: tokenHash }).forUpdate().first();
+          .where({ token_hash: tokenHash, user_id: account.id }).forUpdate().first();
         if (!record || record.used_at != null ||
             millis(record.expires_at) <= Date.now()) return false;
         const consumed = await trx('email_verifications')
           .where({ id: record.id, used_at: null })
           .update({ used_at: trx.fn.now() });
         if (consumed !== 1) return false;
-        const user = trx('users').where({ id: record.user_id });
         const verified = await user.clone().whereNull('email_verified_at')
           .update({ email_verified_at: trx.fn.now() });
         if (verified === 1) {
+          await activateVerifiedStudent(trx, { ...account, email_verified_at: true });
           if (onFirstVerification) {
             await onFirstVerification(trx, await user.first('id', 'email'));
           }
