@@ -253,7 +253,49 @@ const migrations = [
       });
       for (const [username,user_id] of owners) await db('username_reservations').insert({username,user_id});
     }
+  }  ,{
+    name: '012_booking_sessions',
+    tables: ['booking_requests','tutoring_sessions','session_events','session_change_requests','session_reminder_intents'],
+    async up(db) {
+      await db.schema.createTable('booking_requests', t=>{
+        t.increments('id').primary();
+        for(const k of ['student_id','preferred_tutor_id'])t.integer(k).unsigned().notNullable().references('id').inTable('users');
+        t.integer('subject_id').unsigned().notNullable().references('id').inTable('subjects');
+        t.bigInteger('starts_ms').notNullable();t.bigInteger('ends_ms').notNullable();
+        t.string('goals',2000).notNullable();t.string('status',24).notNullable();
+        t.bigInteger('created_ms').notNullable();t.check('starts_ms < ends_ms');
+        t.index(['student_id','status']);
+      });
+      await db.schema.createTable('tutoring_sessions', t=>{
+        t.increments('id').primary();t.integer('request_id').unsigned().notNullable().unique().references('id').inTable('booking_requests');
+        for(const k of ['student_id','tutor_id'])t.integer(k).unsigned().notNullable().references('id').inTable('users');
+        t.integer('subject_id').unsigned().notNullable().references('id').inTable('subjects');
+        t.bigInteger('starts_ms').notNullable();t.bigInteger('ends_ms').notNullable();
+        t.string('status',24).notNullable();t.integer('version').unsigned().notNullable().defaultTo(1);
+        t.string('attendance',24).nullable();t.check('starts_ms < ends_ms');
+        t.index(['tutor_id','status','starts_ms']);t.index(['student_id','status','starts_ms']);
+      });
+      await db.schema.createTable('session_events',t=>{
+        t.increments('id').primary();t.integer('session_id').unsigned().notNullable().references('id').inTable('tutoring_sessions');
+        t.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        t.string('action',32).notNullable();t.string('reason',1000).nullable();t.text('details').notNullable();t.bigInteger('created_ms').notNullable();
+        t.index(['session_id','id']);
+      });
+      await db.schema.createTable('session_change_requests',t=>{
+        t.increments('id').primary();t.integer('session_id').unsigned().notNullable().references('id').inTable('tutoring_sessions');
+        t.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        t.string('kind',24).notNullable();t.string('status',24).notNullable();t.string('reason',1000).notNullable();
+        t.bigInteger('starts_ms').nullable();t.bigInteger('ends_ms').nullable();t.integer('session_version').unsigned().notNullable();
+        t.bigInteger('created_ms').notNullable();t.index(['session_id','status']);
+      });
+      await db.schema.createTable('session_reminder_intents',t=>{
+        t.integer('session_id').unsigned().notNullable().references('id').inTable('tutoring_sessions');
+        t.integer('version').unsigned().notNullable();t.bigInteger('due_ms').notNullable();t.string('status',24).notNullable();
+        t.primary(['session_id','version']);t.index(['status','due_ms']);
+      });
+    }
   }
+
 ];
 
 export async function migrateMySQL(db) {
