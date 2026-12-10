@@ -72,14 +72,15 @@ export function createResourceService(db,{authenticateUser,authenticateAdmin,ver
     q=q.where(b=>b.whereRaw('INSTR(LOWER(learning_resources.title), LOWER(?)) > 0',[word]).orWhereRaw('INSTR(LOWER(learning_resources.description), LOWER(?)) > 0',[word]));
    }
    const total=Number((await q.clone().count({'total':'learning_resources.id'}).first()).total);
-   const items=await q.select(projection).orderBy('learning_resources.id','desc').limit(limit).offset((page-1)*limit);
+   const items=await q.leftJoin('resource_files','resource_files.resource_id','learning_resources.id').select([...projection,'resource_files.resource_id as file_id']).orderBy('learning_resources.id','desc').limit(limit).offset((page-1)*limit);
    return {items,total,page,limit};
   });
  },
  async get(ctx,key,{recordView=false}={}){return db.transaction(async trx=>{
   const a=await actor(trx,ctx),r=await row(trx,key);await readable(trx,a,r);
   if(recordView&&r.status==='published'&&a.role==='student')await trx('resource_views').insert({resource_id:key,viewer_id:a.id,viewed_ms:clock()});
-  return r;
+  const file=await trx('resource_files').where({resource_id:key}).first('resource_id');
+  return {...r,file_id:file?.resource_id??null};
  });}
  };
 }
