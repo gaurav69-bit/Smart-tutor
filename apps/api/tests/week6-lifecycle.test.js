@@ -96,3 +96,30 @@ test('ST-118 real MySQL: simultaneous assignments for same tutor and same studen
   });await db.destroy();
  }
 });
+
+test('ST-115 reschedule conflict rollback, rejection, successful change and attendance completion',async()=>{
+ const {db,ids,subject,options}=await fixture();let time=now;
+ try{
+  const service=createSchedulingService(db,{...options,clock:()=>time});
+  const make=async(student,from,to)=>{const [id]=await db('booking_requests').insert({student_id:student,preferred_tutor_id:ids.tutor,subject_id:subject,starts_ms:from,ends_ms:to,goals:'Synthetic',status:'pending',created_ms:now});return service.assign('admin',id,{tutor_id:ids.tutor});};
+  const s=await make(ids.student,start,end);
+  await make(ids.otherStudent,end,end+3600000);
+  const request=async(from,to)=>service.requestChange('student',s.id,{kind:'reschedule',reason:'Synthetic',starts_at:new Date(from).toISOString(),ends_at:new Date(to).toISOString()});
+  const bad=await request(end,end+3600000);
+  await assert.rejects(service.reviewChange('admin',s.id,bad.id,{decision:'approve',reason:'Conflict'}),{code:'CONFLICT'});
+  assert.equal((await db('session_change_requests').where({id:bad.id}).first()).status,'pending');
+  assert.equal((await db('tutoring_sessions').where({id:s.id}).first()).version,1);
+  await service.reviewChange('admin',s.id,bad.id,{decision:'reject',reason:'Conflict'});
+  const good=await request(end+3600000,end+7200000);
+  const moved=await service.reviewChange('admin',s.id,good.id,{decision:'approve',reason:'Available'});
+  assert.equal(moved.starts_at,new Date(end+3600000).toISOString());
+  assert.equal(moved.version,2);
+  const reminders=await db('session_reminder_intents').where({session_id:s.id}).orderBy('version');
+  assert.deepEqual(reminders.map(x=>x.status),['cancelled','pending']);
+  await assert.rejects(service.complete('admin',s.id,{attendance:'attended',reason:'Too early'}),{code:'CONFLICT'});
+  time=end+7200000;
+  const complete=await service.complete('admin',s.id,{attendance:'attended',reason:'Completed'});
+  assert.equal(complete.status,'completed');assert.equal(complete.attendance,'attended');
+  assert.equal((await db('session_reminder_intents').where({session_id:s.id,status:'pending'})).length,0);
+ }finally{await db.destroy();}
+});
