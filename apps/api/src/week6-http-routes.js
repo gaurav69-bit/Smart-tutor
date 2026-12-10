@@ -1,5 +1,6 @@
 // ST-118 candidate HTTP boundary. Explicit opt-in; never trusts caller identity.
 import express from 'express';
+import {createStudentBookingService} from './student-booking-service.js';
 import {profileSessionContext,authenticateProfileUser} from './profile-session-adapter.js';
 import {createSchedulingService} from './scheduling-service.js';
 import {createResourceService} from './resource-service.js';
@@ -14,6 +15,20 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
  if(!allowedOrigin||typeof checkRateLimit!=='function'||typeof authenticateAdmin!=='function')throw Error('Trusted Week 6 configuration required');
  const options={authenticateUser:authenticateProfileUser,authenticateAdmin,clock};
  const scheduling=createSchedulingService(db,options);
+ const bookings=createStudentBookingService(db,{clock});
+ const iso=n=>new Date(Number(n)).toISOString();
+ async function list(ctx,table){return db.transaction(async trx=>{
+  const admin=await authenticateAdmin(trx,ctx,{recent:false});
+  const user=admin?.id?null:await authenticateProfileUser(trx,ctx);
+  if(!admin?.id&&!user?.id)throw Object.assign(new Error('Access denied'),{code:'FORBIDDEN'});
+  const role=user?await trx('users').where({id:user.id}).first('role'):null;
+  let q=trx(table);
+  if(user){if(role.role==='student')q=q.where({student_id:user.id});else if(table==='tutoring_sessions')q=q.where({tutor_id:user.id});else return {items:[],total:0,page:1,limit:100};}
+  const total=Number((await q.clone().count({n:'*'}).first()).n);
+  const rows=await q.orderBy('id','desc').limit(100);
+  const items=[];for(const r of rows){const {starts_ms,ends_ms,created_ms,...rest}=r;const item={...rest,starts_at:iso(starts_ms),ends_at:iso(ends_ms)};if(table==='tutoring_sessions'&&admin?.id)item.changes=await trx('session_change_requests').where({session_id:r.id,status:'pending'}).select('id','kind','status','reason');items.push(item);}
+  return {items,total,page:1,limit:100};
+ });}
  const resources=createResourceService(db,{...options,verifyFileReady:verifyResourceFileReady});
  const files=createResourceFileService(db,{...options,inspectPdf,storage});
  const guard=async(req,res,next)=>{
@@ -28,6 +43,13 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
   if(Buffer.isBuffer(result?.data)){res.set('Content-Disposition','attachment');return res.type(result.mime).send(result.data);}
   return res.json(result);
  }catch(e){if(codes[e?.code])return error(res,codes[e.code],e.code);next(e);}};
+ app.get('/api/booking-requests',guard,wrap((r,c)=>list(c,'booking_requests')));
+ app.get('/api/sessions',guard,wrap((r,c)=>list(c,'tutoring_sessions')));
+ app.post('/api/booking-requests',guard,json,wrap((r,c)=>bookings.request(c,body(r))));
+ app.post('/api/booking-requests/:id/withdraw',guard,json,wrap((r,c)=>bookings.withdraw(c,id(r.params.id))));
+ app.post('/api/admin/sessions',guard,json,wrap((r,c)=>{const {booking_request_id,...input}=body(r);return scheduling.assign(c,id(String(booking_request_id)),input);}));
+ app.post('/api/sessions/:id/change-requests',guard,json,wrap((r,c)=>scheduling.requestChange(c,id(r.params.id),body(r))));
+ app.post('/api/admin/sessions/:id/changes/:changeId/resolve',guard,json,wrap((r,c)=>scheduling.reviewChange(c,id(r.params.id),id(r.params.changeId),body(r))));
  app.post('/api/admin/booking-requests/:id/assign',guard,json,wrap((r,c)=>scheduling.assign(c,id(r.params.id),body(r))));
  app.post('/api/sessions/:id/changes',guard,json,wrap((r,c)=>scheduling.requestChange(c,id(r.params.id),body(r))));
  app.post('/api/admin/sessions/:id/changes/:changeId/review',guard,json,wrap((r,c)=>scheduling.reviewChange(c,id(r.params.id),id(r.params.changeId),body(r))));
@@ -42,5 +64,8 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
  app.put('/api/resources/:id/file',guard,express.raw({type:['application/pdf','image/png','image/jpeg','image/webp'],limit:3*1024*1024}),wrap((r,c)=>files.upload(c,id(r.params.id),id(r.headers['x-resource-version']),r.body,r.headers['content-type'])));
  app.post('/api/resources/:id/uploads',guard,json,wrap((r,c)=>files.beginPdf(c,id(r.params.id),body(r).version,body(r))));
  app.post('/api/resources/:id/uploads/:intent/finish',guard,json,wrap((r,c)=>files.finishPdf(c,id(r.params.id),body(r).version,r.params.intent)));
+ app.delete('/api/resources/:id',guard,json,wrap((r,c)=>resources.remove(c,id(r.params.id),body(r).version)));
+ app.post('/api/resources/:id/upload-intents',guard,json,wrap((r,c)=>files.beginPdf(c,id(r.params.id),body(r).version,body(r))));
+ app.post('/api/resources/:id/upload-intents/:intent/finalize',guard,json,wrap((r,c)=>files.finishPdf(c,id(r.params.id),body(r).version,r.params.intent)));
  app.get('/api/resources/:id/file',guard,wrap((r,c)=>files.download(c,id(r.params.id))));
 }
