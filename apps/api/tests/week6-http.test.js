@@ -62,7 +62,9 @@ test('ST-118 authenticated Week 6 HTTP routes, origin, roles, revocation and pri
   assert.equal((await post(review,'student',{decision:'approve',reason:'Synthetic'})).status,403);
   const reviewed=await post(review,'admin',{decision:'approve',reason:'Synthetic'});assert.equal(reviewed.status,200);assert.equal((await reviewed.json()).status,'cancelled');
   const draft={title:'HTTP algebra',description:'Synthetic lesson',subject_id:subject,type:'image',difficulty:'beginner'};
-  assert.equal((await call('/resources')).status,403);
+  assert.equal((await call('/resources')).status,401);
+  assert.equal((await call('/booking-requests')).status,401);
+  assert.equal((await call('/sessions')).status,401);
   assert.equal((await post('/resources','student',draft)).status,403);
   assert.equal((await call('/resources','tutor',{method:'POST',body:draft,requestOrigin:'https://wrong.example.invalid'})).status,403);
   const created=await post('/resources','tutor',draft);assert.equal(created.status,200);const resource=await created.json();
