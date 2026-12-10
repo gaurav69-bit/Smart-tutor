@@ -323,6 +323,27 @@ const migrations = [
       });
     }
   }
+  ,{
+    name:'014_private_resource_files',
+    tables:['resource_files','resource_upload_intents'],
+    async up(db){
+      await db.schema.createTable('resource_files',t=>{
+        t.integer('resource_id').unsigned().primary().references('id').inTable('learning_resources');
+        t.string('mime_type',40).notNullable();t.integer('byte_length').unsigned().notNullable();
+        t.string('sha256',64).notNullable();t.string('storage_kind',16).notNullable();
+        t.specificType('file_data','MEDIUMBLOB').nullable();t.string('object_key',255).nullable().unique();
+        t.bigInteger('created_ms').notNullable();
+      });
+      await db.schema.createTable('resource_upload_intents',t=>{
+        t.string('id',36).primary();t.integer('resource_id').unsigned().notNullable().references('id').inTable('learning_resources');
+        t.integer('owner_id').unsigned().notNullable().references('id').inTable('users');
+        t.integer('resource_version').unsigned().notNullable();t.integer('byte_length').unsigned().notNullable();
+        t.string('sha256',64).notNullable();t.string('staging_key',255).notNullable().unique();
+        t.string('status',24).notNullable();t.bigInteger('expires_ms').notNullable();
+        t.index(['resource_id','status']);t.index(['status','expires_ms']);
+      });
+    }
+  }
 
 ];
 
