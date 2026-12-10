@@ -5,8 +5,8 @@ import {profileSessionContext,authenticateProfileUser} from './profile-session-a
 import {createSchedulingService} from './scheduling-service.js';
 import {createResourceService} from './resource-service.js';
 import {createResourceFileService,verifyResourceFileReady} from './resource-file-service.js';
-const codes={VALIDATION_ERROR:400,INVALID_FILE:400,FORBIDDEN:403,NOT_FOUND:404,CONFLICT:409,SERVICE_UNAVAILABLE:503};
-const error=(res,status,code)=>res.status(status).json({error:{code,message:({VALIDATION_ERROR:'Invalid input',INVALID_FILE:'Invalid file',FORBIDDEN:'Access denied',NOT_FOUND:'Not found',CONFLICT:'State or scheduling conflict',SERVICE_UNAVAILABLE:'Service unavailable',INVALID_ORIGIN:'Request not allowed',RATE_LIMITED:'Please try again later',JSON_REQUIRED:'JSON required'})[code]||'Invalid request'}});
+const codes={AUTH_REQUIRED:401,RECENT_AUTH_REQUIRED:428,VALIDATION_ERROR:400,INVALID_FILE:400,FORBIDDEN:403,NOT_FOUND:404,CONFLICT:409,SERVICE_UNAVAILABLE:503};
+const error=(res,status,code)=>res.status(status).json({error:{code,message:({AUTH_REQUIRED:'Sign in required',RECENT_AUTH_REQUIRED:'Confirm your identity',VALIDATION_ERROR:'Invalid input',INVALID_FILE:'Invalid file',FORBIDDEN:'Access denied',NOT_FOUND:'Not found',CONFLICT:'State or scheduling conflict',SERVICE_UNAVAILABLE:'Service unavailable',INVALID_ORIGIN:'Request not allowed',RATE_LIMITED:'Please try again later',JSON_REQUIRED:'JSON required'})[code]||'Invalid request'}});
 const fail=()=>Object.assign(new Error('Invalid input'),{code:'VALIDATION_ERROR'});
 const id=v=>{if(typeof v!=='string'||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)<1)throw fail();return Number(v);};
 function body(req){if(!req.body||typeof req.body!=='object'||Array.isArray(req.body)||Buffer.isBuffer(req.body))throw fail();return req.body;}
@@ -64,6 +64,7 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
  const guard=async(req,res,next)=>{
   res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
   if(req.method!=='GET'&&req.headers.origin!==allowedOrigin)return error(res,403,'INVALID_ORIGIN');
+  if(!profileSessionContext(req.headers.cookie))return error(res,401,'AUTH_REQUIRED');
   if(!await checkRateLimit('week6:'+req.method+':'+req.route.path,req.ip||'unknown',req.method==='GET'?60:15))return error(res,429,'RATE_LIMITED');
   next();
  };
