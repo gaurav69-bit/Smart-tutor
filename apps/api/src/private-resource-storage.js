@@ -9,7 +9,7 @@ export function createPrivateResourceStorage({client,bucket,commands,presign}={}
  const cmd=(name,args)=>new commands[name]({Bucket:bucket,...args});
  return {
  async signPut({key:k,byteLength,sha256,mime,expiresIn}){
-  if(mime!=='application/pdf'||!Number.isSafeInteger(byteLength)||byteLength<=3*1024*1024||byteLength>20*1024*1024||expiresIn!==300)throw fail();
+  if(mime!=='application/pdf'||!Number.isSafeInteger(byteLength)||byteLength<=3*1024*1024||byteLength>20*1024*1024||!Number.isInteger(expiresIn)||expiresIn<1||expiresIn>300)throw fail();
   const hash=checksum(sha256);
   const url=await presign(client,cmd('PutObjectCommand',{Key:key(k,'staging'),ContentType:mime,ContentLength:byteLength,ChecksumSHA256:hash}),{expiresIn,unhoistableHeaders:new Set(['x-amz-checksum-sha256']),signableHeaders:new Set(['content-type','content-length'])});
   return {url,headers:{'Content-Type':mime,'x-amz-checksum-sha256':hash}};
