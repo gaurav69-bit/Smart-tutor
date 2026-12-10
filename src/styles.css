@@ -1438,3 +1438,17 @@ body { overflow-wrap: anywhere; }
   .subject-grid, .footer-main { grid-template-columns: 1fr; }
   .section-heading { flex-wrap: wrap; gap: 18px; }
 }
+
+/* ST-25/ST-26 shared responsive task views; retain accepted branding/type scale. */
+.learning-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:1rem; margin:1rem 0; }
+.learning-grid>* { min-width:0; overflow-wrap:anywhere; }
+.learning-command { margin:1.2rem 0; }
+.learning-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:1rem; margin-bottom:1.5rem; }
+.learning-actions { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+.message-history { padding-left:1.5rem; max-height:28rem; overflow:auto; }
+.message-history li { padding:1rem 0; border-bottom:1px solid #dce4de; }
+.message-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.learning-command fieldset { min-width:0; }
+.learning-command input,.learning-command select,.learning-command textarea,.learning-filters input,.learning-filters select { max-width:100%; box-sizing:border-box; }
+.learning-command dialog { max-width:min(90vw,32rem); border:1px solid #dce4de; border-radius:1rem; padding:1.5rem; }
+@media(max-width:768px) { .learning-grid {grid-template-columns:1fr;} .learning-command .btn {white-space:normal;} }

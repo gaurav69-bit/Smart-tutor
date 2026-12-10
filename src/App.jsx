@@ -19,6 +19,8 @@ import Tutors from "./pages/Tutors.jsx";
 import Workspace from "./pages/Workspace.jsx";
 import Directory, { Contact } from "./pages/Directory.jsx";
 import RolePage from "./pages/RolePage.jsx";
+import Sessions from './pages/Sessions.jsx';
+import LearningResources from './pages/LearningResources.jsx';
 import { RequireSession, SessionProvider } from "./auth/Session.jsx";
 function Layout() {
   const { pathname } = useLocation(),
@@ -91,7 +93,8 @@ function Layout() {
           />
           <Route path="/tutors" element={<Tutors />} />
           <Route path="/tutors/:id" element={<Tutors />} />
-          <Route path="/tutorials" element={<Directory />} />
+          <Route path="/tutorials" element={<RequireSession><div className="container page"><LearningResources /></div></RequireSession>} />
+          <Route path="/book" element={<RequireSession role="student"><div className="container page"><Sessions book /></div></RequireSession>} />
           <Route path="/contact" element={<Contact />} />
           <Route
             path="*"

@@ -8,15 +8,15 @@ export default function Info() {
   const data = {
     "/about": [
       "A little guidance. A world of possibility.",
-      "SmartTutor brings students, tutors, and human encouragement together. Built as a Group D KOI capstone project, our purpose is to make academic support simpler to find and coordinate. This development version contains illustrative profiles and no claimed accreditation.",
+      "SmartTutor is a Group D KOI capstone project connecting students and tutors. The integrated account release supports registration, verification, sign-in, tutor discovery and permitted profile editing. Session, resource, messaging and course interfaces are being connected to the team's services. An interface alone does not confirm a working backend. No tutor accreditation or endorsement is claimed.",
     ],
     "/privacy": [
       "Your learning. Your privacy.",
-      "Development notice, pending operator review: we store account details, hashed passwords, verification records, sessions, messages, views and contact enquiries to operate the service. Date of birth and address are private. Reviews display the student name publicly. Do not enter real or sensitive data in this demo. Retention, age/guardian policy, operator contacts and data-request procedures must be finalized before launch.",
+      "Development notice, pending operator approval: the account service handles names, usernames, email addresses, role-specific profile details and recorded terms consent. Passwords are hashed. Verification, account-email and session records support account access. Student profile photos are private; eligible Tutor photos can appear publicly. New communication and learning services require their own integration review; their storage is not claimed as live here. Use synthetic test details. Retention periods, age/guardian rules, operator contacts and data-request procedures still require approval before public use.",
     ],
     "/terms": [
       "A shared space. A little respect.",
-      "Development terms, pending review: share only content you have permission to use. A request becomes a booking only when an administrator assigns it. Contact admin for cancellations. Sessions take place outside the platform. No payments are processed. Tutor credential verification is the operator’s responsibility.",
+      "Development terms, pending operator approval: keep account credentials private and share only materials you have permission to use. Account activation, course enrolment and tutoring appointments are separate. A session request is not a confirmed booking until the service records administrator assignment. The new session, resource and communication interfaces depend on backend integration and acceptance. No payments are processed. Final service rules and operator contact details must be approved before public use.",
     ],
   }[page];
   return (

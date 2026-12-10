@@ -168,7 +168,7 @@ export default function Account({ register = false }) {
           error={error}
           message={
             created
-              ? "Your account was created, but it is not yet verified. Follow the verification instructions before signing in. Account approval may also be required."
+              ? "Your account was created, but it is not yet verified. Follow the verification instructions before signing in. Tutors also require administrator approval; course enrolment is managed separately."
               : ""
           }
         />
@@ -439,7 +439,7 @@ export function Verify() {
               setVerified(true);
               setToken("");
               setMessage(
-                "Email verified. You can now try signing in; account approval may still be required.",
+                "Email verified. You can now try signing in. Tutor accounts also require administrator approval; course enrolment is separate.",
               );
               window.history.replaceState(
                 null,

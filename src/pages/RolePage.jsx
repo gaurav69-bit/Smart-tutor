@@ -1,53 +1,76 @@
 import React from "react";
-
+import { Link } from "react-router-dom";
 export const rolePages = {
-  student: {
-    title: "Student",
-    heading: "Your learning workspace",
-    description:
-      "The starting layout for finding resources and keeping track of tutoring sessions.",
-    panels: ["Upcoming sessions", "Learning resources", "Messages"],
-  },
-  tutor: {
-    title: "Tutor",
-    heading: "Your teaching workspace",
-    description:
-      "The starting layout for organising availability, teaching materials and student conversations.",
-    panels: ["Teaching sessions", "Availability", "Shared materials"],
-  },
-  admin: {
-    title: "Admin",
-    heading: "Your coordination workspace",
-    description:
-      "The starting layout for coordinating users, tutoring sessions and learning content.",
-    panels: ["User overview", "Session coordination", "Content overview"],
-  },
+  student: { title: "Student", heading: "Your learning workspace" },
+  tutor: { title: "Tutor", heading: "Your teaching workspace" },
+  admin: { title: "Admin", heading: "Your coordination workspace" },
 };
-
 export default function RolePage({ role }) {
   const page = rolePages[role];
   return (
-    <div className="container page role-page">
-      <p className="eyebrow">{page.title} page skeleton</p>
+    <section className="role-page">
+      <p className="eyebrow">{page.title} workspace</p>
       <h1>{page.heading}</h1>
-      <p className="intro">{page.description}</p>
-      <div className="preview-banner">
-        Workspace feature preview. Sessions, resources and messages are pending
-        team integration.
-      </div>
-      <div className="role-grid">
-        {page.panels.map((title) => (
-          <section className="role-card" key={title}>
+      <p>
+        Choose a task. Each page shows the service result, including any
+        integration or access failure.
+      </p>
+      <div className="learning-grid">
+        {[
+          [
+            "profile",
+            "Your profile",
+            "Edit your details and private profile photo.",
+          ],
+          [
+            "sessions",
+            "Sessions",
+            "Review session requests, assignments and changes.",
+          ],
+          [
+            "resources",
+            "Learning resources",
+            "Find published resources or manage your permitted content.",
+          ],
+          [
+            "messages",
+            "Messages",
+            "Read and send participant-scoped messages.",
+          ],
+          ["notifications", "Notifications", "Review updates and read status."],
+          [
+            "announcements",
+            "Announcements",
+            "Read team and course announcements.",
+          ],
+          ...(role === "admin"
+            ? [
+                [
+                  "courses",
+                  "Courses and enrolments",
+                  "Manage course start dates, Tutor allocation and initial enrolments.",
+                ],
+                [
+                  "users",
+                  "People and approvals",
+                  "Review account status and permitted actions.",
+                ],
+              ]
+            : []),
+        ].map(([route, title, body]) => (
+          <article className="panel" key={route}>
             <h2>{title}</h2>
-            <div className="skeleton-lines" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
-            <p>Feature integration pending.</p>
-          </section>
+            <p>{body}</p>
+            <Link className="text-link" to={"/dashboard/" + route}>
+              Open {title.toLowerCase()}
+            </Link>
+          </article>
         ))}
       </div>
-    </div>
+      <p className="muted">
+        My Units and analytics are scheduled for Week 8; no unit counts or
+        statistics are invented.
+      </p>
+    </section>
   );
 }

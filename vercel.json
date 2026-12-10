@@ -15,7 +15,8 @@
       "fix/ST-144-password-recovery": false,
       "feature/ST-24-frontend": false,
       "integration/ST-113-week5-backend": false,
-      "release/security-tutor-integration": false
+      "release/security-tutor-integration": false,
+      "feature/ST-25-ST-26-frontend": false
     }
   },
   "installCommand": "npm ci && npm ci --prefix apps/api",
