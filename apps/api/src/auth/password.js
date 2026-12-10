@@ -14,14 +14,15 @@ export async function hashPassword(password) {
   return `scrypt:${salt.toString('hex')}:${hash.toString('hex')}`;
 }
 
+const storedHashPattern = /^scrypt:([0-9a-f]{32}):([0-9a-f]{128})$/;
+
+export function isSupportedPasswordHash(storedHash) {
+  return typeof storedHash === 'string' && storedHashPattern.test(storedHash);
+}
+
 export async function verifyPassword(password, storedHash) {
-  if (typeof password !== 'string' || typeof storedHash !== 'string') return false;
-
-  const parts = storedHash.split(':');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-
-  const [, saltHex, hashHex] = parts;
-  if (!/^[a-f0-9]{32}$/.test(saltHex) || !/^[a-f0-9]{128}$/.test(hashHex)) return false;
+  if (typeof password !== 'string' || !isSupportedPasswordHash(storedHash)) return false;
+  const [, saltHex, hashHex] = storedHashPattern.exec(storedHash);
 
   const expected = Buffer.from(hashHex, 'hex');
   const actual = await scrypt(password, Buffer.from(saltHex, 'hex'), expected.length);

@@ -7,6 +7,10 @@ import Profile from "./Profile.jsx";
 import Admin from "./Admin.jsx";
 import RolePage from "./RolePage.jsx";
 import { Avatar } from "./Tutors.jsx";
+import Sessions from './Sessions.jsx';
+import LearningResources from './LearningResources.jsx';
+import Communication from './Communication.jsx';
+import Courses from './Courses.jsx';
 export default function Workspace() {
   const { account, photoRevision } = useSession();
   return (
@@ -32,8 +36,14 @@ export default function Workspace() {
             <Users size={18} aria-hidden="true" />
             My profile
           </NavLink>
+          <NavLink to="/dashboard/sessions">Sessions</NavLink>
+          <NavLink to="/dashboard/resources">Resources</NavLink>
+          <NavLink to="/dashboard/messages">Messages</NavLink>
+          <NavLink to="/dashboard/notifications">Notifications</NavLink>
+          <NavLink to="/dashboard/announcements">Announcements</NavLink>
           {account.role === "admin" && (
             <>
+              <NavLink to="/dashboard/courses">Courses & enrolments</NavLink>
               <NavLink to="/dashboard/users">
                 <Users size={18} aria-hidden="true" />
                 People & approvals
@@ -51,6 +61,12 @@ export default function Workspace() {
         <Routes>
           <Route index element={<RolePage role={account.role} />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="sessions" element={<Sessions />} />
+          <Route path="resources" element={<LearningResources />} />
+          <Route path="messages" element={<Communication />} />
+          <Route path="notifications" element={<Communication key="notifications" mode="notifications" />} />
+          <Route path="announcements" element={<Communication key="announcements" mode="announcements" />} />
+          <Route path="courses" element={<RequireSession role="admin"><Courses /></RequireSession>} />
           <Route
             path="users"
             element={

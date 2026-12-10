@@ -9,6 +9,7 @@ import {createStudentActivationService} from './student-activation-service.js';
 import {createLoginOtpAdapter} from './login-otp-adapter.js';
 import {createPasswordResetAdapter} from './password-reset-adapter.js';
 import {validateSubjectIds} from './tutor-profile-service.js';
+import {inspectStaticPdf} from './pdf-inspector.js';
 export function createWeek5Runtime(db,env=process.env,{send,clock=Date.now,fixtureMail=false,captchaFetch}={}){
  const production=env.NODE_ENV==='production'||env.VERCEL_ENV==='production';
  if(production&&(!env.TURNSTILE_SECRET_KEY?.trim()||!env.TURNSTILE_HOSTNAME?.trim()))throw new Error('Production Week 5 requires Turnstile secret and hostname');
@@ -55,5 +56,8 @@ export function createWeek5Runtime(db,env=process.env,{send,clock=Date.now,fixtu
   acceptAdminInvitation:deliverForRecipient(invites.acceptAdminInvitation,input=>input.email),
   adminIntegration:{service:createAdminAccountService(db,{authenticateAdmin:admin.authenticateAdmin,validateSubjects:validateSubjectIds}),confirmAdminPassword:admin.confirmAdminPassword},
   studentActivationIntegration:{...activation,issue:issueForStudent},
-  profileIntegration:true,availabilityIntegration:true};
+  profileIntegration:true,availabilityIntegration:true,
+  ...(env.WEEK6_ENABLED === 'true' ? {week6Integration:{
+    authenticateAdmin:admin.authenticateAdmin,inspectPdf:inspectStaticPdf,clock
+  }} : {})};
 }

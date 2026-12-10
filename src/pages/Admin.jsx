@@ -257,16 +257,7 @@ export default function Admin({ operations = false }) {
                             <ServiceForm label={`Cancel activation for ${u.name}`} path={`/admin/students/${encodeURIComponent(u.id)}/activation/cancel`} submit="Cancel activation" success="Activation invitation cancelled." transform={()=>({})}>{()=> <p>Invalidate existing links.</p>}</ServiceForm>
                           </div>
                         ) : u.role === "student" && u.status === "pending" ? (
-                          u.verified === true || u.verified === 1 ? (
-                            <StatusAction
-                              user={u}
-                              status="active"
-                              label="Approve"
-                              reload={users.reload}
-                            />
-                          ) : (
-                            "Email verification required before approval"
-                          )
+                          u.verified ? "Account reconciliation required" : "Email verification pending"
                         ) : u.role !== "admin" &&
                         u.status !== "pending" &&
                         u.status !== "rejected" ? (
