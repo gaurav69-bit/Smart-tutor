@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import knex from 'knex';
 import {createDatabaseConnection} from '../src/database-connection.js';
 import sharp from 'sharp';
+import {createAvailabilityService} from '../src/tutor-availability-service.js';
 import {migrateMySQL} from '../src/mysql-migrations.js';
 import {createSchedulingService} from '../src/scheduling-service.js';
 import {createResourceService} from '../src/resource-service.js';
@@ -121,5 +122,23 @@ test('ST-115 reschedule conflict rollback, rejection, successful change and atte
   const complete=await service.complete('admin',s.id,{attendance:'attended',reason:'Completed'});
   assert.equal(complete.status,'completed');assert.equal(complete.attendance,'attended');
   assert.equal((await db('session_reminder_intents').where({session_id:s.id,status:'pending'})).length,0);
+ }finally{await db.destroy();}
+});
+
+test('ST-114 availability changes cannot invalidate an existing scheduled session',async()=>{
+ const {db,ids,subject,options}=await fixture();
+ try{
+  const availability=createAvailabilityService(db,options),scheduling=createSchedulingService(db,options);
+  const [request]=await db('booking_requests').insert({student_id:ids.student,preferred_tutor_id:ids.tutor,subject_id:subject,starts_ms:start,ends_ms:end,goals:'Synthetic',status:'pending',created_ms:now});
+  const session=await scheduling.assign('admin',request,{tutor_id:ids.tutor});
+  const slot=await db('tutor_availability').where({user_id:ids.tutor}).first();
+  const interval={starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()};
+  await assert.rejects(availability.add('tutor','exception',interval),{code:'INTERVAL_CONFLICT'});
+  await assert.rejects(availability.remove('tutor','availability',slot.id),{code:'INTERVAL_CONFLICT'});
+  assert.equal((await db('tutor_availability').where({id:slot.id})).length,1);
+  const change=await scheduling.requestChange('student',session.id,{kind:'cancel',reason:'Synthetic'});
+  await scheduling.reviewChange('admin',session.id,change.id,{decision:'approve',reason:'Synthetic'});
+  await availability.add('tutor','exception',interval);
+  await availability.remove('tutor','availability',slot.id);
  }finally{await db.destroy();}
 });
