@@ -208,9 +208,32 @@ export default function Courses() {
                 title={`Enrol Student in unit ${u.id}`}
                 path={`/admin/units/${u.id}/enrolments`}
                 fields={[idField("student_id", "Active verified Student ID")]}
-                transform={(d) => ({
-                  student_id: identifier(d.get("student_id")),
-                })}
+                transform={(d) => {
+                  const student_id = identifier(d.get("student_id"));
+                  if (
+                    u.students?.some(
+                      (student) => Number(student.id) === student_id,
+                    )
+                  )
+                    throw new Error(
+                      "This Student is already enrolled in this unit. Refresh the roster before retrying.",
+                    );
+                  const known = (courses.data?.items || [])
+                    .flatMap((course) => course.units || [])
+                    .flatMap((unit) => unit.students || [])
+                    .filter((student) => Number(student.id) === student_id);
+                  if (
+                    known.some(
+                      (student) =>
+                        Number.isInteger(student.active_count) &&
+                        student.active_count >= 4,
+                    )
+                  )
+                    throw new Error(
+                      "The latest roster shows four active units for this Student. Refresh the roster before adding another unit.",
+                    );
+                  return { student_id };
+                }}
                 confirm
                 onSuccess={refresh}
                 submit="Enrol Student"

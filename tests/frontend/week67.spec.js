@@ -947,3 +947,78 @@ test("administrator change resolution accepts the actual scheduling session resp
   });
   expect(rejected).toBe(true);
 });
+
+test("initial enrolment blocks known duplicates and fifth units before a request", async ({
+  page,
+}) => {
+  const state = await fixture(page, "admin");
+  await page.route("**/api/courses", (route) =>
+    route.fulfill(
+      response({
+        items: [
+          {
+            id: 8,
+            title: "Course fixture",
+            code: "TEST",
+            version: 1,
+            status: "draft",
+            units: [
+              {
+                id: 9,
+                subject_id: 1,
+                title: "Target unit",
+                tutors: [],
+                students: [
+                  { id: 2, name: "Existing Student", active_count: 1 },
+                ],
+              },
+              {
+                id: 10,
+                subject_id: 1,
+                title: "Other unit",
+                tutors: [],
+                students: [
+                  { id: 4, name: "At limit Student", active_count: 4 },
+                ],
+              },
+            ],
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 12,
+      }),
+    ),
+  );
+  let enrolled = 0;
+  await page.route("**/api/admin/units/9/enrolments", (route) => {
+    enrolled++;
+    return route.fulfill(
+      response({ id: 11, unit_id: 9, student_id: 5, status: "active" }),
+    );
+  });
+  await page.goto("/#/dashboard/courses");
+  await page.getByRole("button", { name: "Manage course 8" }).click();
+  const form = page.getByRole("form", { name: "Enrol Student in unit 9" }),
+    input = form.getByLabel("Active verified Student ID");
+  async function submit(id) {
+    await input.fill(id);
+    await form
+      .getByRole("button", { name: "Enrol Student", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm action" })
+      .click();
+  }
+  await submit("2");
+  await expect(page.getByRole("alert")).toContainText("already enrolled");
+  expect(enrolled).toBe(0);
+  await expect(input).toHaveValue("2");
+  await submit("4");
+  await expect(page.getByRole("alert")).toContainText("four active units");
+  expect(enrolled).toBe(0);
+  await submit("5");
+  await expect.poll(() => enrolled).toBe(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
