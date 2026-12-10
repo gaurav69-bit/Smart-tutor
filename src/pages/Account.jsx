@@ -168,7 +168,7 @@ export default function Account({ register = false }) {
           error={error}
           message={
             created
-              ? "Your account is not yet verified. Check your email. Students can sign in after verification. Tutors also need administrator approval."
+              ? "Your account was created and is not yet verified. Check your email. Students can sign in after verification. Tutors also need administrator approval."
               : ""
           }
         />
