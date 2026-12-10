@@ -75,14 +75,22 @@ export function createResourceFileService(db,{authenticateUser,authenticateAdmin
   }catch{await db('resource_upload_intents').where({id:intent.id,status:'pending'}).update({status:'failed'});throw fail('SERVICE_UNAVAILABLE','Signing unavailable');}
  },
  async finishPdf(ctx,id,version,intentId){
-  const p=provider();if(typeof intentId!=='string'||!/^[a-f0-9-]{36}$/.test(intentId))throw fail('VALIDATION_ERROR','Invalid intent');
-  // Claim once under draft lock. No network I/O while holding DB locks.
+  if(typeof intentId!=='string'||!/^[a-f0-9-]{36}$/.test(intentId))throw fail('VALIDATION_ERROR','Invalid intent');
+  // Recover the original committed receipt, even after publication or expiry.
+  // Only the original authenticated owner and original version may replay it.
   const i=await db.transaction(async trx=>{
-   const {a,r}=await draft(trx,ctx,id,version);
+   const a=await actor(trx,ctx),r=await resource(trx,id);
+   if(a.role!=='tutor'||a.id!==Number(r.tutor_id))throw fail('NOT_FOUND','Resource not found');
+   const receipt=await trx('resource_upload_intents').where({id:intentId,resource_id:id,owner_id:a.id,resource_version:version,status:'completed'}).forUpdate().first();
+   if(receipt){const file=await trx('resource_files').where({resource_id:id,storage_kind:'object',sha256:receipt.sha256}).forUpdate().first();if(!file||Number(file.byte_length)!==Number(receipt.byte_length))throw fail('CONFLICT','Upload receipt unavailable');return {receipt:{id:r.id,version:Number(receipt.resource_version)+1,byte_length:Number(file.byte_length),mime_type:file.mime_type}};}
+   provider();
+   await draft(trx,ctx,id,version);
    const i=await trx('resource_upload_intents').where({id:intentId,resource_id:id,owner_id:a.id,resource_version:version,status:'pending'}).forUpdate().first();
    if(!i||Number(i.expires_ms)<=clock()||r.type!=='pdf')throw fail('CONFLICT','Upload intent unavailable');
    await trx('resource_upload_intents').where({id:intentId}).update({status:'validating'});return i;
   });
+  if(i.receipt)return i.receipt;
+  const p=provider();
   // Fresh final key never exposed as a writable URL. Copy verified bytes,
   // not an untrusted mutable staging object, to defeat post-check replacement.
   const finalKey='private/'+randomUUID()+'.pdf';
