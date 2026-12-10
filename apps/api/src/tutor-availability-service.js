@@ -71,6 +71,13 @@ export function createAvailabilityService(db,{authenticateUser}={}){
       throw fail('FORBIDDEN','Tutor required');
     return user.id;
   }
+  // Booking assignment and availability writes both lock the tutor account first.
+  // The table check preserves compatibility with pre-Week-6 standalone fixtures.
+  async function preventBookedTime(trx,id,interval){
+    if(!await trx.schema.hasTable('tutoring_sessions'))return;
+    const booked=await trx('tutoring_sessions').where({tutor_id:id,status:'scheduled'}).where('starts_ms','<',Number(interval.ends_ms)).where('ends_ms','>',Number(interval.starts_ms)).forUpdate().first('id');
+    if(booked)throw fail('INTERVAL_CONFLICT','Availability change overlaps a scheduled session');
+  }
   return {
     async add(context,kind,input){
       const table=tableFor(kind),interval=normalizeInterval(input);
@@ -79,6 +86,7 @@ export function createAvailabilityService(db,{authenticateUser}={}){
         const existing=await trx(table).where({user_id:id}).forUpdate().select('id','starts_ms','ends_ms');
         if(existing.length>=MAX_ROWS) throw fail('LIMIT_REACHED','Too many intervals');
         if(existing.some(row=>overlap(row,interval))) throw fail('INTERVAL_CONFLICT','Overlapping interval');
+        if(kind==='exception')await preventBookedTime(trx,id,interval);
         const [rowId]=await trx(table).insert({user_id:id,...interval});
         return present({id:rowId,...interval});
       });
@@ -88,6 +96,9 @@ export function createAvailabilityService(db,{authenticateUser}={}){
       if(!idOk(intervalId)) throw fail('VALIDATION_ERROR','Invalid interval id');
       return db.transaction(async trx=>{
         const id=await own(trx,context);
+        const interval=await trx(table).where({id:intervalId,user_id:id}).forUpdate().first();
+        if(!interval)throw fail('NOT_FOUND','Interval not found');
+        if(kind==='availability')await preventBookedTime(trx,id,interval);
         if(await trx(table).where({id:intervalId,user_id:id}).del()!==1) throw fail('NOT_FOUND','Interval not found');
         return {message:'Interval removed.'};
       });
