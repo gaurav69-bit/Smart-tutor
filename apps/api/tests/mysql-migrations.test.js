@@ -24,10 +24,10 @@ test('Migration creates required tables', async () => {
       await db.schema.hasTable('schema_migrations'),
       true
     );
-    assert.deepEqual(result, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations']);
+    assert.deepEqual(result, ['001_initial_schema', '002_account_identity_and_outbox', '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits', '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations', '012_booking_sessions', '013_resource_catalogue']);
     assert.equal(await db.schema.hasColumn('users', 'approval_status'), true);
     assert.equal(await db.schema.hasColumn('users', 'email_verified_at'), true);
-    for (const table of ['account_profiles', 'account_secrets', 'email_verifications', 'sessions', 'auth_tokens', 'email_outbox', 'otp_challenges', 'email_delivery_attempts', 'account_status_events', 'student_enrolments', 'subjects', 'profile_subjects', 'profile_settings', 'profile_photos', 'admin_invitations', 'tutor_availability', 'tutor_availability_exceptions', 'username_reservations']) {
+    for (const table of ['account_profiles', 'account_secrets', 'email_verifications', 'sessions', 'auth_tokens', 'email_outbox', 'otp_challenges', 'email_delivery_attempts', 'account_status_events', 'student_enrolments', 'subjects', 'profile_subjects', 'profile_settings', 'profile_photos', 'admin_invitations', 'tutor_availability', 'tutor_availability_exceptions', 'username_reservations', 'booking_requests', 'tutoring_sessions', 'session_events', 'session_change_requests', 'session_reminder_intents', 'learning_resources', 'resource_views', 'resource_events']) {
       assert.equal(await db.schema.hasTable(table), true);
     }
 
