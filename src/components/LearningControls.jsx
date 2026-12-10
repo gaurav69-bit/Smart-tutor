@@ -40,6 +40,7 @@ export function Command({
   children,
   submit = "Save",
   validateResult,
+  perform,
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -71,12 +72,13 @@ export function Command({
         receipt.current.digest !== digest
       )
         receipt.current = { digest, key: crypto.randomUUID() };
-      const result = await learningRequest(path, {
+      const options = {
         method,
         body,
         signal: controller.signal,
         key: receipt.current.key,
-      });
+      };
+      const result = await (perform ? perform(body, options) : learningRequest(path, options));
       if (controller.signal.aborted) return;
       if (validateResult) validateResult(result);
       setSuccess("The service confirmed this action.");

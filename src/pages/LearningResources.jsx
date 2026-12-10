@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useSession } from "../auth/Session.jsx";
+import { uploadResourceFile } from "../api/resourceFiles.js";
+import { apiBase } from "../api/services.js";
 import { identifier, useLearning } from "../api/learning.js";
 import {
   Command,
@@ -45,8 +47,7 @@ export default function LearningResources() {
   const { account } = useSession(),
     [filters, setFilters] = useState({}),
     [page, setPage] = useState(1),
-    [selected, setSelected] = useState(null),
-    [download, setDownload] = useState("");
+    [selected, setSelected] = useState(null);
   const params = new URLSearchParams({
       ...filters,
       page: String(page),
@@ -140,7 +141,7 @@ export default function LearningResources() {
                     className="btn secondary"
                     onClick={() => {
                       setSelected(r);
-                      setDownload("");
+
                     }}
                   >
                     Open resource {r.id}
@@ -174,33 +175,9 @@ export default function LearningResources() {
         <section className="panel spaced" aria-label="Resource details">
           <h2>{selected.title}</h2>
           <p>{selected.description}</p>
-          <Command
-            title="Request protected download"
-            path={`/resources/${selected.id}/download`}
-            fields={[]}
-            submit="Get download"
-            validateResult={(r) => {
-              if (
-                typeof r?.url !== "string" ||
-                !r.url.startsWith("/api/resources/") ||
-                r.url.startsWith("//")
-              )
-                throw new Error(
-                  "The service returned an unsupported download location.",
-                );
-            }}
-            onSuccess={(r) => setDownload(r.url)}
-          />
-          {download && (
-            <a
-              className="btn secondary"
-              href={download}
-              download
-              rel="noreferrer"
-            >
-              Download authorised file
-            </a>
-          )}
+          {Number.isSafeInteger(Number(selected.file_id)) && Number(selected.file_id) > 0 ? (
+            <a className="btn secondary" href={`${apiBase}/resources/${identifier(selected.id)}/files/${identifier(selected.file_id)}`} download rel="noreferrer">Download authorised file</a>
+          ) : <p>No downloadable file is currently supplied by the service.</p>}
           {(account.role === "admin" ||
             (account.role === "tutor" &&
               String(account.id) === String(selected.tutor_id))) && (
@@ -224,11 +201,11 @@ export default function LearningResources() {
                 <>
                   <Command
                     title="Upload draft file"
-                    path={`/resources/${selected.id}/file`}
+                    path={`/resources/${selected.id}/files`}
                     fields={[
                       {
                         name: "file",
-                        label: "PDF or still image (up to 3 MB)",
+                        label: "PDF (up to 20 MB) or still image (up to 3 MB)",
                         type: "file",
                         accept:
                           selected.type === "pdf"
@@ -237,32 +214,13 @@ export default function LearningResources() {
                         required: true,
                       },
                     ]}
-                    transform={(d) => {
-                      const f = d.get("file");
-                      if (!f?.size || f.size > 3 * 1024 * 1024)
-                        throw new Error(
-                          "Choose a non-empty file up to 3 MB. Large PDF storage awaits backend integration.",
-                        );
-                      if (
-                        !(
-                          selected.type === "pdf"
-                            ? ["application/pdf"]
-                            : ["image/jpeg", "image/png", "image/webp"]
-                        ).includes(f.type)
-                      )
-                        throw new Error(
-                          "Choose the declared PDF or a still JPEG, PNG or WebP image.",
-                        );
-                      d.set("version", String(selected.version));
-                      return d;
-                    }}
+                    transform={(d) => d}
+                    perform={(form, options) => uploadResourceFile(selected, form, options)}
                     onSuccess={reload}
                     submit="Upload file"
                   />
                   <p>
-                    Large PDF signed uploads require an accepted
-                    storage-provider contract. Videos and external links are not
-                    accepted.
+                    Large PDFs use a private upload permission followed by server validation. Storage must be configured before this option is available. Videos and external links are not accepted.
                   </p>
                   <Command
                     title="Publish draft"

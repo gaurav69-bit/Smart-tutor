@@ -369,3 +369,71 @@ test("unavailable service shows retry without invented records", async ({
     page.getByRole("heading", { name: "Synthetic algebra" }),
   ).toBeVisible();
 });
+
+test("booking withdrawal and assignment follow the proposed ST-44 routes", async ({page}) => {
+  const state = await fixture(page);
+  await page.goto('/#/dashboard/sessions');
+  await page.getByRole('form',{name:'Withdraw request 1'}).getByRole('button',{name:'Withdraw',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Confirm action'}).click();
+  await expect.poll(()=>state.requests.some(r=>r.path==='/api/booking-requests/1/withdraw'&&r.method==='POST')).toBe(true);
+  expect(JSON.parse(state.requests.find(r=>r.path.endsWith('/withdraw')).body)).toEqual({});
+  state.role='admin';
+  await page.reload();
+  const assign=page.getByRole('form',{name:'Assign request 1'});
+  await assign.getByLabel('Approved tutor ID').fill('3');
+  await assign.getByRole('button',{name:'Assign tutor',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Confirm action'}).click();
+  await expect.poll(()=>state.requests.some(r=>r.path==='/api/admin/sessions'&&r.method==='POST')).toBe(true);
+  expect(JSON.parse(state.requests.find(r=>r.path==='/api/admin/sessions').body)).toMatchObject({booking_request_id:1,tutor_id:3});
+});
+
+test("private resource upload validates bounds and signed location before transfer", async ({page}) => {
+  await fixture(page,'tutor');
+  await page.goto('/#/dashboard/resources');
+  const results=await page.evaluate(async()=>{
+    const {validateFile,validateUploadTicket}=await import('/src/api/resourceFiles.js');
+    const rejects=(fn)=>{try{fn();return false;}catch{return true;}};
+    const now=Date.now(), ticket={intent_id:'11111111-1111-4111-8111-111111111111',url:'https://uploads.example.test/private/key?signature=test',expires_at:new Date(now+240000).toISOString()};
+    return [
+      rejects(()=>validateFile({size:0,type:'application/pdf'},'pdf')),
+      rejects(()=>validateFile({size:20*1024*1024+1,type:'application/pdf'},'pdf')),
+      rejects(()=>validateFile({size:3*1024*1024+1,type:'image/png'},'image')),
+      rejects(()=>validateFile({size:1,type:'image/svg+xml'},'image')),
+      rejects(()=>validateUploadTicket(ticket,undefined,now)),
+      rejects(()=>validateUploadTicket({...ticket,url:'https://evil.example.test/upload'},'https://uploads.example.test',now)),
+      rejects(()=>validateUploadTicket({...ticket,expires_at:new Date(now-1).toISOString()},'https://uploads.example.test',now)),
+      validateUploadTicket(ticket,'https://uploads.example.test',now)===ticket.url,
+    ];
+  });
+  expect(results).toEqual(Array(8).fill(true));
+});
+
+test("large PDF only confirms after direct PUT and server finalization; provider failure never finalizes", async ({page})=>{
+  await fixture(page,'tutor');
+  const calls=[];
+  let providerFailure=false;
+  await page.route('**/api/resources/4/**', async route=>{
+    const path=new URL(route.request().url()).pathname;
+    calls.push({path,body:JSON.parse(route.request().postData()||'null')});
+    if(path.endsWith('/upload-intents')) return route.fulfill(response({intent_id:'11111111-1111-4111-8111-111111111111',url:'https://uploads.example.test/private/file?signature=fixture',expires_at:new Date(Date.now()+240000).toISOString()}));
+    return route.fulfill(response({id:10,version:2}));
+  });
+  await page.route('https://uploads.example.test/**',route=>{
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().headers().cookie).toBeUndefined();
+    return route.fulfill({status:providerFailure?503:200,body:''});
+  });
+  await page.goto('/#/dashboard/resources');
+  const upload=()=>page.evaluate(async()=>{
+    const {uploadResourceFile}=await import('/src/api/resourceFiles.js');
+    const form=new FormData();form.set('file',new File([new Uint8Array(3*1024*1024+1)],'fixture.pdf',{type:'application/pdf'}));
+    try{return await uploadResourceFile({id:4,version:1,type:'pdf'},form,{signal:new AbortController().signal,key:'fixture-idempotency'},'https://uploads.example.test');}catch(e){return {error:e.message};}
+  });
+  expect(await upload()).toEqual({id:10,version:2});
+  expect(calls.map(c=>c.path)).toEqual(['/api/resources/4/upload-intents','/api/resources/4/upload-intents/11111111-1111-4111-8111-111111111111/finalize']);
+  expect(calls[0].body).toMatchObject({version:1,byte_length:3145729});
+  expect(calls[0].body.sha256).toMatch(/^[a-f0-9]{64}$/);
+  calls.length=0; providerFailure=true;
+  expect((await upload()).error).toContain('No file attachment was confirmed');
+  expect(calls).toHaveLength(1);
+});

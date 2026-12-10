@@ -140,7 +140,7 @@ export default function Sessions({ book = false }) {
                       <Command
                         title={`Withdraw request ${r.id}`}
                         path={`/booking-requests/${r.id}/withdraw`}
-                        fields={[reasonField]}
+                        fields={[]}
                         onSuccess={refresh}
                         confirm
                         submit="Withdraw"
@@ -149,7 +149,7 @@ export default function Sessions({ book = false }) {
                   {admin && r.status === "pending" && (
                     <Command
                       title={`Assign request ${r.id}`}
-                      path={`/admin/booking-requests/${r.id}/assign`}
+                      path="/admin/sessions"
                       fields={[
                         idField("tutor_id", "Approved tutor ID"),
                         {
@@ -163,7 +163,7 @@ export default function Sessions({ book = false }) {
                       ]}
                       transform={(d) => {
                         const v = range(d);
-                        return { ...v, tutor_id: identifier(v.tutor_id) };
+                        return { ...v, booking_request_id: r.id, tutor_id: identifier(v.tutor_id) };
                       }}
                       onSuccess={refresh}
                       confirm
@@ -212,7 +212,7 @@ export default function Sessions({ book = false }) {
               <>
                 <Command
                   title="Request cancellation"
-                  path={`/sessions/${selected.id}/changes`}
+                  path={`/sessions/${selected.id}/change-requests`}
                   fields={[reasonField]}
                   extra={{ kind: "cancel", version: selected.version }}
                   confirm
@@ -220,7 +220,7 @@ export default function Sessions({ book = false }) {
                 />
                 <Command
                   title="Request rescheduling"
-                  path={`/sessions/${selected.id}/changes`}
+                  path={`/sessions/${selected.id}/change-requests`}
                   fields={[
                     timeField("starts_at", "New start"),
                     timeField("ends_at", "New end"),
@@ -243,7 +243,7 @@ export default function Sessions({ book = false }) {
                 <Command
                   key={c.id}
                   title={`Review change ${c.id}`}
-                  path={`/admin/sessions/${selected.id}/changes/${c.id}`}
+                  path={`/admin/sessions/${selected.id}/changes/${c.id}/resolve`}
                   fields={[
                     {
                       name: "decision",
