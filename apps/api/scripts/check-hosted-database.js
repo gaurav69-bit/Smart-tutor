@@ -7,7 +7,7 @@ import { registerWithVerificationOutbox } from '../src/registration-outbox.js';
 const expectedMigrations = [
   '001_initial_schema', '002_account_identity_and_outbox',
   '003_account_states_and_delivery_audit', '004_registration_profiles_and_limits',
-  '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations'
+  '005_admin_account_audit', '006_student_enrolment', '007_tutor_profiles_and_subjects', '008_profile_photos', '009_admin_invitations', '010_tutor_availability', '011_username_reservations', '012_booking_sessions', '013_resource_catalogue'
 ];
 const schema = {
   users: ['id', 'email', 'role', 'approval_status', 'email_verified_at'],
@@ -23,6 +23,14 @@ const schema = {
   profile_photos: ['user_id','image_data','mime_type','byte_length'],
   tutor_availability: ['id','user_id','starts_ms','ends_ms'], tutor_availability_exceptions: ['id','user_id','starts_ms','ends_ms'],
   username_reservations: ['username','user_id'],
+  booking_requests: ["id","student_id","preferred_tutor_id","subject_id","starts_ms","ends_ms","goals","status","created_ms"],
+  tutoring_sessions: ["id","request_id","student_id","tutor_id","subject_id","starts_ms","ends_ms","status","version","attendance"],
+  session_events: ["id","session_id","actor_id","action","reason","details","created_ms"],
+  session_change_requests: ["id","session_id","actor_id","kind","status","reason","starts_ms","ends_ms","session_version","created_ms"],
+  session_reminder_intents: ["session_id","version","due_ms","status"],
+  learning_resources: ["id","tutor_id","subject_id","title","description","difficulty","type","status","version","created_ms","updated_ms","published_ms"],
+  resource_views: ["id","resource_id","viewer_id","viewed_ms"],
+  resource_events: ["id","resource_id","actor_id","action","details","created_ms"],
   auth_request_limits: ['key_hash'], admin_invitations: ['email', 'token_hash', 'bootstrap_slot', 'expires_at', 'used_at'], schema_migrations: ['name']
 };
 const count = async (db, table, where) => Number((await db(table).where(where).count({ n: '*' }).first()).n);
