@@ -43,17 +43,21 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
  const scheduling=createSchedulingService(db,options);
  const bookings=createStudentBookingService(db,{clock});
  const iso=n=>new Date(Number(n)).toISOString();
- async function list(ctx,table){return db.transaction(async trx=>{
+ async function list(ctx,table,filters){
+  if(Object.keys(filters).some(k=>!['page','limit'].includes(k)))throw fail();
+  const page=filters.page??1,limit=filters.limit??20;
+  if(page>10000||limit>100)throw fail();
+  return db.transaction(async trx=>{
   const admin=await authenticateAdmin(trx,ctx,{recent:false});
   const user=admin?.id?null:await authenticateProfileUser(trx,ctx);
   if(!admin?.id&&!user?.id)throw Object.assign(new Error('Access denied'),{code:'FORBIDDEN'});
   const role=user?await trx('users').where({id:user.id}).first('role'):null;
   let q=trx(table);
-  if(user){if(role.role==='student')q=q.where({student_id:user.id});else if(table==='tutoring_sessions')q=q.where({tutor_id:user.id});else return {items:[],total:0,page:1,limit:100};}
+  if(user){if(role.role==='student')q=q.where({student_id:user.id});else if(table==='tutoring_sessions')q=q.where({tutor_id:user.id});else return {items:[],total:0,page,limit};}
   const total=Number((await q.clone().count({n:'*'}).first()).n);
-  const rows=await q.orderBy('id','desc').limit(100);
+  const rows=await q.orderBy('id','desc').limit(limit).offset((page-1)*limit);
   const items=[];for(const r of rows){const {starts_ms,ends_ms,created_ms,...rest}=r;const item={...rest,starts_at:iso(starts_ms),ends_at:iso(ends_ms)};if(table==='tutoring_sessions'&&admin?.id)item.changes=await trx('session_change_requests').where({session_id:r.id,status:'pending'}).select('id','kind','status','reason');items.push(item);}
-  return {items,total,page:1,limit:100};
+  return {items,total,page,limit};
  });}
  const resources=createResourceService(db,{...options,verifyFileReady:verifyResourceFileReady});
  const files=createResourceFileService(db,{...options,inspectPdf,storage});
@@ -69,8 +73,8 @@ export function mountWeek6Routes(app,db,{allowedOrigin,checkRateLimit,authentica
   if(Buffer.isBuffer(result?.data)){res.set('Content-Disposition','attachment');return res.type(result.mime).send(result.data);}
   return res.json(result);
  }catch(e){if(codes[e?.code])return error(res,codes[e.code],e.code);next(e);}};
- app.get('/api/booking-requests',guard,wrap((r,c)=>list(c,'booking_requests')));
- app.get('/api/sessions',guard,wrap((r,c)=>list(c,'tutoring_sessions')));
+ app.get('/api/booking-requests',guard,wrap((r,c)=>list(c,'booking_requests',query(r))));
+ app.get('/api/sessions',guard,wrap((r,c)=>list(c,'tutoring_sessions',query(r))));
  app.post('/api/booking-requests',guard,json,wrap((r,c)=>bookings.request(c,body(r))));
  app.post('/api/booking-requests/:id/withdraw',guard,json,wrap((r,c)=>bookings.withdraw(c,id(r.params.id))));
  app.post('/api/admin/sessions',guard,json,wrap((r,c)=>{const {booking_request_id,...input}=body(r);return scheduling.assign(c,id(String(booking_request_id)),input);}));
