@@ -84,6 +84,28 @@ test('ST-118 real MySQL: simultaneous assignments for same tutor and same studen
   const next=await make(winner.student_id,ids.otherTutor);
   await assert.rejects(service.assign('admin',next,{tutor_id:ids.otherTutor}),{code:'CONFLICT'});
   assert.equal(Number((await db('tutoring_sessions').where({tutor_id:ids.tutor,status:'scheduled'}).count({n:'*'}).first()).n),1);
+  // Competing assignment and approved reschedule target the same tutor/time.
+  const laterStart=end+3600000,laterEnd=end+7200000;
+  const participant=Number(winner.student_id)===Number(ids.student)?'student':'otherStudent';
+  const loserStudent=Number(winner.student_id)===Number(ids.student)?ids.otherStudent:ids.student;
+  const change=await service.requestChange(participant,winner.id,{kind:'reschedule',reason:'Synthetic race',starts_at:new Date(laterStart).toISOString(),ends_at:new Date(laterEnd).toISOString()});
+  const [competing]=await db('booking_requests').insert({student_id:loserStudent,preferred_tutor_id:ids.tutor,subject_id:subject,starts_ms:laterStart,ends_ms:laterEnd,goals:'Synthetic race',status:'pending',created_ms:now});
+  const mixed=await Promise.allSettled([service.reviewChange('admin',winner.id,change.id,{decision:'approve',reason:'Synthetic race'}),service.assign('admin',competing,{tutor_id:ids.tutor})]);
+  assert.equal(mixed.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(mixed.filter(x=>x.status==='rejected'&&x.reason.code==='CONFLICT').length,1);
+  const current=await db('tutoring_sessions').where({id:winner.id}).first();
+  const changeRow=await db('session_change_requests').where({id:change.id}).first();
+  const target=await db('tutoring_sessions').where({tutor_id:ids.tutor,status:'scheduled'}).where('starts_ms','<',laterEnd).where('ends_ms','>',laterStart);
+  assert.equal(target.length,1);
+  assert.equal(changeRow.status,mixed[0].status==='fulfilled'?'approved':'pending');
+  assert.equal(Number(current.version),mixed[0].status==='fulfilled'?2:1);
+  assert.equal((await db('session_reminder_intents').where({session_id:winner.id,status:'pending'})).length,1);
+  // Two different tutors competing for the same student in a free time range.
+  const [x]=await db('booking_requests').insert({student_id:loserStudent,preferred_tutor_id:ids.tutor,subject_id:subject,starts_ms:end,ends_ms:laterStart,goals:'Synthetic student race',status:'pending',created_ms:now});
+  const [y]=await db('booking_requests').insert({student_id:loserStudent,preferred_tutor_id:ids.otherTutor,subject_id:subject,starts_ms:end,ends_ms:laterStart,goals:'Synthetic student race',status:'pending',created_ms:now});
+  const race=await Promise.allSettled([service.assign('admin',x,{tutor_id:ids.tutor}),service.assign('admin',y,{tutor_id:ids.otherTutor})]);
+  assert.equal(race.filter(v=>v.status==='fulfilled').length,1);
+  assert.equal(race.filter(v=>v.status==='rejected'&&v.reason.code==='CONFLICT').length,1);
   assert.deepEqual(await migrateMySQL(db),[]);
  }finally{
   await db.transaction(async t=>{
