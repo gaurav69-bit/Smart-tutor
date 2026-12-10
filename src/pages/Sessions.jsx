@@ -70,9 +70,10 @@ export default function Sessions({ book = false }) {
             },
             {
               name: "tutor_id",
-              label: "Preferred Tutor (optional)",
+              label: "Preferred Tutor",
+              required: true,
               options: [
-                { value: "", label: "No preference" },
+                { value: "", label: "Choose a Tutor" },
                 ...(tutors.data || []).map((t) => ({
                   value: t.id,
                   label: t.name,
@@ -86,15 +87,27 @@ export default function Sessions({ book = false }) {
               label: "Learning goals",
               as: "textarea",
               required: true,
-              maxLength: 3000,
+              maxLength: 2000,
             },
           ]}
           transform={(d) => {
             const v = range(d);
+            const duration_minutes =
+              (Date.parse(v.ends_at) - Date.parse(v.starts_at)) / 60000;
+            if (
+              !Number.isInteger(duration_minutes) ||
+              duration_minutes < 1 ||
+              duration_minutes > 1440
+            )
+              throw new Error(
+                "Choose a whole-minute duration from 1 to 1440 minutes.",
+              );
             return {
-              ...v,
               subject_id: identifier(v.subject_id),
-              tutor_id: v.tutor_id ? identifier(v.tutor_id) : null,
+              preferred_tutor_id: identifier(v.tutor_id),
+              starts_at: v.starts_at,
+              duration_minutes,
+              goals: v.goals.trim(),
             };
           }}
         >

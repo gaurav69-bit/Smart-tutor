@@ -212,6 +212,9 @@ test("Student booking sends UTC, protects duplicate submit and preserves failed 
     .getByRole("combobox", { name: "Subject", exact: true })
     .selectOption("1");
   await form.getByLabel("Preferred start").fill("2027-05-05T10:00");
+  await form
+    .getByRole("combobox", { name: "Preferred Tutor", exact: true })
+    .selectOption("3");
   await form.getByLabel("Preferred end").fill("2027-05-05T11:00");
   await form.getByLabel("Learning goals").fill("Understand algebra");
   state.fail = true;
@@ -222,6 +225,21 @@ test("Student booking sends UTC, protects duplicate submit and preserves failed 
   );
   const first = state.requests.find((x) => x.method === "POST");
   expect(JSON.parse(first.body).starts_at).toMatch(/Z$/);
+  expect(JSON.parse(first.body)).toMatchObject({
+    preferred_tutor_id: 3,
+    subject_id: 1,
+    duration_minutes: 60,
+    goals: "Understand algebra",
+  });
+  expect(Object.keys(JSON.parse(first.body)).sort()).toEqual(
+    [
+      "preferred_tutor_id",
+      "subject_id",
+      "duration_minutes",
+      "goals",
+      "starts_at",
+    ].sort(),
+  );
   expect(first.headers["idempotency-key"]).toBeTruthy();
   state.fail = false;
   await form.getByRole("button", { name: "Send booking request" }).click();
