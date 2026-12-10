@@ -8,6 +8,8 @@ const overlaps=(q,r)=>q.where('starts_ms','<',r.ends_ms).where('ends_ms','>',r.s
 const iso=n=>new Date(Number(n)).toISOString();
 const view=r=>({id:r.id,request_id:r.request_id,student_id:r.student_id,tutor_id:r.tutor_id,subject_id:r.subject_id,starts_at:iso(r.starts_ms),ends_at:iso(r.ends_ms),status:r.status,version:r.version,attendance:r.attendance});
 export function createSchedulingService(db,{authenticateAdmin,authenticateUser,clock=Date.now}={}){
+ // Retry only database-confirmed transaction rollback, never ambiguous connection errors.
+ async function transaction(work){for(let attempt=0;;attempt++){try{return await db.transaction(work);}catch(e){if(attempt>=2||!(e.code==='ER_LOCK_DEADLOCK'||e.errno===1213))throw e;await new Promise(r=>setTimeout(r,15*(attempt+1)));}}}
  async function admin(trx,ctx){const a=await authenticateAdmin?.(trx,ctx,{recent:true});if(!valid(a?.id)||!a.recent)throw fail('FORBIDDEN','Recent administrator authentication required');return a.id;}
  async function participant(trx,ctx){const a=await authenticateUser?.(trx,ctx);if(!valid(a?.id))throw fail('FORBIDDEN','Access denied');return a.id;}
  async function users(trx,student,tutor){
@@ -35,7 +37,7 @@ export function createSchedulingService(db,{authenticateAdmin,authenticateUser,c
  return {
  async assign(ctx,requestId,input){
   const tutor=requireId(input?.tutor_id);
-  return db.transaction(async trx=>{
+  return transaction(async trx=>{
    const actor=await admin(trx,ctx);
    const req=await trx('booking_requests').where({id:requireId(requestId)}).forUpdate().first();
    if(!req)throw fail('NOT_FOUND','Request not found');
@@ -52,7 +54,7 @@ export function createSchedulingService(db,{authenticateAdmin,authenticateUser,c
   const kind=input?.kind,reason=reasonText(input?.reason);
   if(!['cancel','reschedule'].includes(kind))throw fail('VALIDATION_ERROR','Invalid change type');
   const range=kind==='reschedule'?normalizeInterval({starts_at:input.starts_at,ends_at:input.ends_at}):{starts_ms:null,ends_ms:null};
-  return db.transaction(async trx=>{
+  return transaction(async trx=>{
    const actor=await participant(trx,ctx),s=await session(trx,id);
    if(![Number(s.student_id),Number(s.tutor_id)].includes(actor))throw fail('NOT_FOUND','Session not found');
    if(s.status!=='scheduled'||s.starts_ms<=clock())throw fail('CONFLICT','Session cannot change');
@@ -64,7 +66,7 @@ export function createSchedulingService(db,{authenticateAdmin,authenticateUser,c
  async reviewChange(ctx,id,changeId,input){
   if(!['approve','reject'].includes(input?.decision))throw fail('VALIDATION_ERROR','Invalid decision');
   const reason=reasonText(input.reason);
-  return db.transaction(async trx=>{
+  return transaction(async trx=>{
    const actor=await admin(trx,ctx),s=await session(trx,id);
    const c=await trx('session_change_requests').where({id:requireId(changeId),session_id:id}).forUpdate().first();
    if(!c)throw fail('NOT_FOUND','Change not found');
@@ -82,7 +84,7 @@ export function createSchedulingService(db,{authenticateAdmin,authenticateUser,c
  async complete(ctx,id,input){
   if(!['attended','student_absent','tutor_absent','both_absent'].includes(input?.attendance))throw fail('VALIDATION_ERROR','Invalid attendance');
   const reason=reasonText(input.reason);
-  return db.transaction(async trx=>{
+  return transaction(async trx=>{
    const actor=await admin(trx,ctx),s=await session(trx,id);
    if(s.status!=='scheduled'||s.ends_ms>clock())throw fail('CONFLICT','Session not eligible for completion');
    const next={...s,status:'completed',version:Number(s.version)+1,attendance:input.attendance};
