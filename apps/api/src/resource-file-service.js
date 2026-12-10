@@ -1,4 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
+import {inspectStaticPdf} from './pdf-inspector.js';
 import {sanitizeProfilePhoto} from './profile-photo-service.js';
 const SMALL=3*1024*1024,LARGE=20*1024*1024;
 const fail=(code,message)=>Object.assign(new Error(message),{code});
@@ -26,7 +27,7 @@ export async function verifyResourceFileReady(trx,r){
    ((f.storage_kind==='database'&&Buffer.isBuffer(f.file_data)&&f.file_data.length===Number(f.byte_length)&&digest(f.file_data)===f.sha256)||
    (f.storage_kind==='object'&&r.type==='pdf'&&typeof f.object_key==='string'&&Number(f.byte_length)>SMALL&&Number(f.byte_length)<=LARGE)));
 }
-export function createResourceFileService(db,{authenticateUser,authenticateAdmin,inspectPdf,storage,clock=Date.now}={}){
+export function createResourceFileService(db,{authenticateUser,authenticateAdmin,inspectPdf=inspectStaticPdf,storage,clock=Date.now}={}){
  async function actor(trx,ctx){
   const a=await authenticateAdmin?.(trx,ctx,{recent:false});if(validId(a?.id))return {id:a.id,role:'admin'};
   const u=await authenticateUser?.(trx,ctx);if(!validId(u?.id))throw fail('FORBIDDEN','Authentication required');
