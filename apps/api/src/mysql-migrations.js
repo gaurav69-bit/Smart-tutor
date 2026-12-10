@@ -295,6 +295,34 @@ const migrations = [
       });
     }
   }
+  ,{
+    name:'013_resource_catalogue',
+    tables:['learning_resources','resource_views','resource_events'],
+    async up(db){
+      await db.schema.createTable('learning_resources',t=>{
+        t.increments('id').primary();
+        t.integer('tutor_id').unsigned().notNullable().references('id').inTable('users');
+        t.integer('subject_id').unsigned().notNullable().references('id').inTable('subjects');
+        t.string('title',200).notNullable();t.text('description').notNullable();
+        t.string('difficulty',24).notNullable();t.string('type',24).notNullable();
+        t.string('status',24).notNullable();t.integer('version').unsigned().notNullable().defaultTo(1);
+        t.bigInteger('created_ms').notNullable();t.bigInteger('updated_ms').notNullable();
+        t.bigInteger('published_ms').nullable();
+        t.index(['status','subject_id','id']);t.index(['tutor_id','status','id']);
+      });
+      await db.schema.createTable('resource_views',t=>{
+        t.increments('id').primary();t.integer('resource_id').unsigned().notNullable().references('id').inTable('learning_resources');
+        t.integer('viewer_id').unsigned().notNullable().references('id').inTable('users');
+        t.bigInteger('viewed_ms').notNullable();t.index(['resource_id','viewed_ms']);
+      });
+      await db.schema.createTable('resource_events',t=>{
+        t.increments('id').primary();t.integer('resource_id').unsigned().notNullable().references('id').inTable('learning_resources');
+        t.integer('actor_id').unsigned().notNullable().references('id').inTable('users');
+        t.string('action',24).notNullable();t.bigInteger('created_ms').notNullable();
+        t.text('details').notNullable();t.index(['resource_id','id']);
+      });
+    }
+  }
 
 ];
 
