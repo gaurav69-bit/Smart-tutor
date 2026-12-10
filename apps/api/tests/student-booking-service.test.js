@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import knex from 'knex';
 import { migrateMySQL } from '../src/mysql-migrations.js';
 import { createSchedulingService } from '../src/scheduling-service.js';
+import { createAdminAuthAdapter } from '../src/admin-auth-adapter.js';
+import { hashPassword } from '../src/auth/password.js';
 import { authenticateProfileUser } from '../src/profile-session-adapter.js';
 import { createStudentBookingService } from '../src/student-booking-service.js';
 
@@ -15,7 +17,7 @@ test('ST-79/80 pending booking and withdrawal preserve ownership and history', a
         name, email: name+'@example.test', role, approval_status: 'approved', email_verified_at: new Date()
       });
       const sessionHash = String(id).padStart(64, '0');
-      await db('sessions').insert({ id: sessionHash, user_id: id, expires_at: new Date(Date.now() + 60000) });
+      await db('sessions').insert({ id: sessionHash, user_id: id, expires_at: new Date('2026-12-31T00:00:00Z') });
       return { id, sessionHash };
     }
     const owner = await account('student', 'owner');
@@ -47,10 +49,11 @@ test('ST-79/80 pending booking and withdrawal preserve ownership and history', a
     assert.deepEqual(await db('booking_requests').where({ id: booking.id }).first(), { ...stored, status: 'withdrawn' });
 
     const admin = await account('admin', 'admin');
-    const scheduling = createSchedulingService(db, {
-      clock, authenticateUser: authenticateProfileUser,
-      authenticateAdmin: async (_trx, context) => context === admin ? { id: admin.id, recent: true } : null
-    });
+    const password = 'SyntheticAdminPassword123!';
+    await db('account_secrets').insert({ user_id: admin.id, password_hash: await hashPassword(password) });
+    const { authenticateAdmin, confirmAdminPassword } = createAdminAuthAdapter(db, { clock });
+    const scheduling = createSchedulingService(db, { clock, authenticateUser: authenticateProfileUser, authenticateAdmin });
+    assert.equal(await confirmAdminPassword(admin, password), true);
     await db('tutor_availability').insert({
       user_id: tutor.id, starts_ms: stored.starts_ms, ends_ms: stored.ends_ms + 3600000
     });
@@ -70,6 +73,7 @@ test('ST-79/80 pending booking and withdrawal preserve ownership and history', a
     const changed = await scheduling.reviewChange(admin, assigned.id, change.id, { decision: 'approve', reason: 'Synthetic' });
     assert.equal(changed.starts_at, '2026-04-04T16:30:00.000Z');
     now = Date.parse(changed.ends_at);
+    assert.equal(await confirmAdminPassword(admin, password), true);
     assert.equal((await scheduling.complete(admin, assigned.id, { attendance: 'attended', reason: 'Synthetic' })).status, 'completed');
 
   } finally {
