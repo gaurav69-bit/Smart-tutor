@@ -51,12 +51,29 @@ export function createResourceFileService(db,{authenticateUser,authenticateAdmin
  function provider(){if(!storage||!['signPut','readBounded','putPrivate','signGet','remove'].every(k=>typeof storage[k]==='function'))throw fail('SERVICE_UNAVAILABLE','Private object storage unavailable');return storage;}
  return {
  async upload(ctx,id,version,bytes,mime){
-  await db.transaction(trx=>draft(trx,ctx,id,version));
+  if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>SMALL||!validId(version))throw fail('INVALID_FILE','Invalid file or version');
+  const fingerprint=digest(Buffer.concat([Buffer.from(String(mime)+'\0'),bytes]));
+  async function replay(trx){
+   const a=await actor(trx,ctx),r=await resource(trx,id);
+   if(a.role!=='tutor'||a.id!==Number(r.tutor_id))throw fail('NOT_FOUND','Resource not found');
+   const receipt=await trx('resource_upload_intents').where({resource_id:id,owner_id:a.id,resource_version:version,status:'small_completed'}).forUpdate().first();
+   if(!receipt)return null;
+   if(receipt.sha256!==fingerprint||Number(receipt.byte_length)!==bytes.length)throw fail('CONFLICT','Upload content changed');
+   const file=await trx('resource_files').where({resource_id:id,storage_kind:'database'}).forUpdate().first();
+   if(!file)throw fail('CONFLICT','Upload receipt unavailable');
+   return {id:r.id,version:version+1,byte_length:Number(file.byte_length),mime_type:file.mime_type};
+  }
+  const prior=await db.transaction(async trx=>{const result=await replay(trx);if(!result)await draft(trx,ctx,id,version);return result;});
+  if(prior)return prior;
   const file=await validateResourceBytes(bytes,mime,{inspectPdf});
   return db.transaction(async trx=>{
-   const {r}=await draft(trx,ctx,id,version);
+   const prior=await replay(trx);if(prior)return prior;
+   const {r,a}=await draft(trx,ctx,id,version);
    if((r.type==='pdf')!==(file.mime==='application/pdf'))throw fail('INVALID_FILE','Resource type mismatch');
-   return attach(trx,r,{storage_kind:'database',file_data:file.data,mime_type:file.mime,sha256:digest(file.data),byte_length:file.data.length});
+   const result=await attach(trx,r,{storage_kind:'database',file_data:file.data,mime_type:file.mime,sha256:digest(file.data),byte_length:file.data.length});
+   const receiptId=randomUUID();
+   await trx('resource_upload_intents').insert({id:receiptId,resource_id:id,owner_id:a.id,resource_version:version,byte_length:bytes.length,sha256:fingerprint,staging_key:'receipt/'+receiptId,status:'small_completed',expires_ms:clock()});
+   return result;
   });
  },
  async beginPdf(ctx,id,version,input){
@@ -65,14 +82,16 @@ export function createResourceFileService(db,{authenticateUser,authenticateAdmin
   const intent=await db.transaction(async trx=>{
    const {a,r}=await draft(trx,ctx,id,version);if(r.type!=='pdf')throw fail('INVALID_FILE','PDF draft required');
    const pending=await trx('resource_upload_intents').where({resource_id:id,status:'pending'}).forUpdate();
-   if(pending.some(x=>Number(x.expires_ms)>clock()))throw fail('CONFLICT','Upload already pending');
+   const active=pending.find(x=>Number(x.expires_ms)>clock());
+   if(active){if(Number(active.owner_id)!==a.id||Number(active.resource_version)!==version||Number(active.byte_length)!==input.byte_length||active.sha256!==input.sha256)throw fail('CONFLICT','Different upload already pending');return active;}
+   if(await trx('resource_upload_intents').where({resource_id:id,status:'validating'}).where('expires_ms','>',clock()).forUpdate().first())throw fail('CONFLICT','Upload validation pending');
    await trx('resource_upload_intents').where({resource_id:id,status:'pending'}).update({status:'expired'});
    const key=randomUUID(),i={id:key,resource_id:id,owner_id:a.id,resource_version:version,byte_length:input.byte_length,sha256:input.sha256,staging_key:'staging/'+key+'.pdf',status:'pending',expires_ms:clock()+300000};
    await trx('resource_upload_intents').insert(i);return i;
   });
-  try{const signed=await p.signPut({key:intent.staging_key,byteLength:intent.byte_length,sha256:intent.sha256,mime:'application/pdf',expiresIn:300});
+  try{const remaining=Math.min(300,Math.floor((Number(intent.expires_ms)-clock())/1000));if(remaining<1)throw fail('CONFLICT','Upload expired');const signed=await p.signPut({key:intent.staging_key,byteLength:Number(intent.byte_length),sha256:intent.sha256,mime:'application/pdf',expiresIn:remaining});
    return {intent_id:intent.id,expires_at:new Date(intent.expires_ms).toISOString(),...signed};
-  }catch{await db('resource_upload_intents').where({id:intent.id,status:'pending'}).update({status:'failed'});throw fail('SERVICE_UNAVAILABLE','Signing unavailable');}
+  }catch(e){if(e?.code==='CONFLICT')throw e;throw fail('SERVICE_UNAVAILABLE','Signing unavailable; retry same upload');}
  },
  async finishPdf(ctx,id,version,intentId){
   if(typeof intentId!=='string'||!/^[a-f0-9-]{36}$/.test(intentId))throw fail('VALIDATION_ERROR','Invalid intent');
