@@ -1,5 +1,6 @@
 // Explicit synthetic HTTP-contract fixtures, NOT connected-backend acceptance.
 import { test, expect } from "@playwright/test";
+import { createHash } from "node:crypto";
 const response = (body, status = 200) => ({
   status,
   contentType: "application/json",
@@ -518,6 +519,9 @@ test("large PDF only confirms after direct PUT and server finalization; provider
   await page.route("https://uploads.example.test/**", (route) => {
     expect(route.request().method()).toBe("PUT");
     expect(route.request().headers().cookie).toBeUndefined();
+    expect(route.request().headers()["x-amz-checksum-sha256"]).toBe(
+      createHash("sha256").update(Buffer.alloc(3 * 1024 * 1024 + 1)).digest("base64"),
+    );
     return route.fulfill({ status: providerFailure ? 503 : 200, body: "" });
   });
   await page.goto("/#/dashboard/resources");
