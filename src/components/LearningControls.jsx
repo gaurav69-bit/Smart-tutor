@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Control, IdentityDialog } from "./ServiceForms.jsx";
+import {
+  mutationConfirmation,
+  mutationDigest,
+} from "../api/mutationContracts.js";
 import { learningRequest } from "../api/learning.js";
 
 export function LearningList({
@@ -65,21 +69,21 @@ export function Command({
       const body = transform
         ? await transform(draft.current)
         : { ...Object.fromEntries(draft.current), ...extra };
-      const digest = body instanceof FormData ? null : JSON.stringify(body);
-      if (
-        !receipt.current ||
-        digest === null ||
-        receipt.current.digest !== digest
-      )
+      const digest = JSON.stringify([path, method, await mutationDigest(body)]);
+      if (!receipt.current || receipt.current.digest !== digest)
         receipt.current = { digest, key: crypto.randomUUID() };
       const options = {
         method,
         body,
         signal: controller.signal,
         key: receipt.current.key,
+        retry: receipt.current,
       };
-      const result = await (perform ? perform(body, options) : learningRequest(path, options));
+      const result = await (perform
+        ? perform(body, options)
+        : learningRequest(path, options));
       if (controller.signal.aborted) return;
+      mutationConfirmation(path, method, body, result);
       if (validateResult) validateResult(result);
       setSuccess("The service confirmed this action.");
       receipt.current = null;

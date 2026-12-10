@@ -73,7 +73,17 @@ async function fixture(page, role = "student") {
         });
       }
       return route.fulfill(
-        response({ id: 8, status: "accepted", message: "Accepted" }),
+        response(
+          path.endsWith("/messages")
+            ? state.messages.at(-1)
+            : path === "/api/admin/sessions"
+              ? { id: 8, status: "scheduled" }
+              : path.endsWith("/withdraw")
+                ? { id: 1, status: "withdrawn" }
+                : path === "/api/admin/courses"
+                  ? { id: 8, status: "draft", version: 1 }
+                  : { id: 8, status: "pending" },
+        ),
       );
     }
     let items = [];
@@ -370,70 +380,426 @@ test("unavailable service shows retry without invented records", async ({
   ).toBeVisible();
 });
 
-test("booking withdrawal and assignment follow the proposed ST-44 routes", async ({page}) => {
+test("booking withdrawal and assignment follow the proposed ST-44 routes", async ({
+  page,
+}) => {
   const state = await fixture(page);
-  await page.goto('/#/dashboard/sessions');
-  await page.getByRole('form',{name:'Withdraw request 1'}).getByRole('button',{name:'Withdraw',exact:true}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Confirm action'}).click();
-  await expect.poll(()=>state.requests.some(r=>r.path==='/api/booking-requests/1/withdraw'&&r.method==='POST')).toBe(true);
-  expect(JSON.parse(state.requests.find(r=>r.path.endsWith('/withdraw')).body)).toEqual({});
-  state.role='admin';
+  await page.goto("/#/dashboard/sessions");
+  await page
+    .getByRole("form", { name: "Withdraw request 1" })
+    .getByRole("button", { name: "Withdraw", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
+  await expect
+    .poll(() =>
+      state.requests.some(
+        (r) =>
+          r.path === "/api/booking-requests/1/withdraw" && r.method === "POST",
+      ),
+    )
+    .toBe(true);
+  expect(
+    JSON.parse(state.requests.find((r) => r.path.endsWith("/withdraw")).body),
+  ).toEqual({});
+  state.role = "admin";
   await page.reload();
-  const assign=page.getByRole('form',{name:'Assign request 1'});
-  await assign.getByLabel('Approved tutor ID').fill('3');
-  await assign.getByRole('button',{name:'Assign tutor',exact:true}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Confirm action'}).click();
-  await expect.poll(()=>state.requests.some(r=>r.path==='/api/admin/sessions'&&r.method==='POST')).toBe(true);
-  expect(JSON.parse(state.requests.find(r=>r.path==='/api/admin/sessions').body)).toMatchObject({booking_request_id:1,tutor_id:3});
+  const assign = page.getByRole("form", { name: "Assign request 1" });
+  await assign.getByLabel("Approved tutor ID").fill("3");
+  await assign
+    .getByRole("button", { name: "Assign tutor", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
+  await expect
+    .poll(() =>
+      state.requests.some(
+        (r) => r.path === "/api/admin/sessions" && r.method === "POST",
+      ),
+    )
+    .toBe(true);
+  expect(
+    JSON.parse(
+      state.requests.find((r) => r.path === "/api/admin/sessions").body,
+    ),
+  ).toMatchObject({ booking_request_id: 1, tutor_id: 3 });
 });
 
-test("private resource upload validates bounds and signed location before transfer", async ({page}) => {
-  await fixture(page,'tutor');
-  await page.goto('/#/dashboard/resources');
-  const results=await page.evaluate(async()=>{
-    const {validateFile,validateUploadTicket}=await import('/src/api/resourceFiles.js');
-    const rejects=(fn)=>{try{fn();return false;}catch{return true;}};
-    const now=Date.now(), ticket={intent_id:'11111111-1111-4111-8111-111111111111',url:'https://uploads.example.test/private/key?signature=test',expires_at:new Date(now+240000).toISOString()};
+test("private resource upload validates bounds and signed location before transfer", async ({
+  page,
+}) => {
+  await fixture(page, "tutor");
+  await page.goto("/#/dashboard/resources");
+  const results = await page.evaluate(async () => {
+    const { validateFile, validateUploadTicket } = await import(
+      "/src/api/resourceFiles.js"
+    );
+    const rejects = (fn) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    const now = Date.now(),
+      ticket = {
+        intent_id: "11111111-1111-4111-8111-111111111111",
+        url: "https://uploads.example.test/private/key?signature=test",
+        expires_at: new Date(now + 240000).toISOString(),
+      };
     return [
-      rejects(()=>validateFile({size:0,type:'application/pdf'},'pdf')),
-      rejects(()=>validateFile({size:20*1024*1024+1,type:'application/pdf'},'pdf')),
-      rejects(()=>validateFile({size:3*1024*1024+1,type:'image/png'},'image')),
-      rejects(()=>validateFile({size:1,type:'image/svg+xml'},'image')),
-      rejects(()=>validateUploadTicket(ticket,undefined,now)),
-      rejects(()=>validateUploadTicket({...ticket,url:'https://evil.example.test/upload'},'https://uploads.example.test',now)),
-      rejects(()=>validateUploadTicket({...ticket,expires_at:new Date(now-1).toISOString()},'https://uploads.example.test',now)),
-      validateUploadTicket(ticket,'https://uploads.example.test',now)===ticket.url,
+      rejects(() => validateFile({ size: 0, type: "application/pdf" }, "pdf")),
+      rejects(() =>
+        validateFile(
+          { size: 20 * 1024 * 1024 + 1, type: "application/pdf" },
+          "pdf",
+        ),
+      ),
+      rejects(() =>
+        validateFile({ size: 3 * 1024 * 1024 + 1, type: "image/png" }, "image"),
+      ),
+      rejects(() => validateFile({ size: 1, type: "image/svg+xml" }, "image")),
+      rejects(() => validateUploadTicket(ticket, undefined, now)),
+      rejects(() =>
+        validateUploadTicket(
+          { ...ticket, url: "https://evil.example.test/upload" },
+          "https://uploads.example.test",
+          now,
+        ),
+      ),
+      rejects(() =>
+        validateUploadTicket(
+          { ...ticket, expires_at: new Date(now - 1).toISOString() },
+          "https://uploads.example.test",
+          now,
+        ),
+      ),
+      validateUploadTicket(ticket, "https://uploads.example.test", now) ===
+        ticket.url,
     ];
   });
   expect(results).toEqual(Array(8).fill(true));
 });
 
-test("large PDF only confirms after direct PUT and server finalization; provider failure never finalizes", async ({page})=>{
-  await fixture(page,'tutor');
-  const calls=[];
-  let providerFailure=false;
-  await page.route('**/api/resources/4/**', async route=>{
-    const path=new URL(route.request().url()).pathname;
-    calls.push({path,body:JSON.parse(route.request().postData()||'null')});
-    if(path.endsWith('/upload-intents')) return route.fulfill(response({intent_id:'11111111-1111-4111-8111-111111111111',url:'https://uploads.example.test/private/file?signature=fixture',expires_at:new Date(Date.now()+240000).toISOString()}));
-    return route.fulfill(response({id:10,version:2}));
+test("large PDF only confirms after direct PUT and server finalization; provider failure never finalizes", async ({
+  page,
+}) => {
+  await fixture(page, "tutor");
+  const calls = [];
+  let providerFailure = false;
+  await page.route("**/api/resources/4/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    calls.push({
+      path,
+      body: JSON.parse(route.request().postData() || "null"),
+    });
+    if (path.endsWith("/upload-intents"))
+      return route.fulfill(
+        response({
+          intent_id: "11111111-1111-4111-8111-111111111111",
+          url: "https://uploads.example.test/private/file?signature=fixture",
+          expires_at: new Date(Date.now() + 240000).toISOString(),
+        }),
+      );
+    return route.fulfill(
+      response({
+        id: 4,
+        version: 2,
+        byte_length: 3145729,
+        mime_type: "application/pdf",
+      }),
+    );
   });
-  await page.route('https://uploads.example.test/**',route=>{
-    expect(route.request().method()).toBe('PUT');
+  await page.route("https://uploads.example.test/**", (route) => {
+    expect(route.request().method()).toBe("PUT");
     expect(route.request().headers().cookie).toBeUndefined();
-    return route.fulfill({status:providerFailure?503:200,body:''});
+    return route.fulfill({ status: providerFailure ? 503 : 200, body: "" });
   });
-  await page.goto('/#/dashboard/resources');
-  const upload=()=>page.evaluate(async()=>{
-    const {uploadResourceFile}=await import('/src/api/resourceFiles.js');
-    const form=new FormData();form.set('file',new File([new Uint8Array(3*1024*1024+1)],'fixture.pdf',{type:'application/pdf'}));
-    try{return await uploadResourceFile({id:4,version:1,type:'pdf'},form,{signal:new AbortController().signal,key:'fixture-idempotency'},'https://uploads.example.test');}catch(e){return {error:e.message};}
+  await page.goto("/#/dashboard/resources");
+  const upload = () =>
+    page.evaluate(async () => {
+      const { uploadResourceFile } = await import("/src/api/resourceFiles.js");
+      const form = new FormData();
+      form.set(
+        "file",
+        new File([new Uint8Array(3 * 1024 * 1024 + 1)], "fixture.pdf", {
+          type: "application/pdf",
+        }),
+      );
+      try {
+        return await uploadResourceFile(
+          { id: 4, version: 1, type: "pdf" },
+          form,
+          { signal: new AbortController().signal, key: "fixture-idempotency" },
+          "https://uploads.example.test",
+        );
+      } catch (e) {
+        return { error: e.message };
+      }
+    });
+  expect(await upload()).toEqual({
+    id: 4,
+    version: 2,
+    byte_length: 3145729,
+    mime_type: "application/pdf",
   });
-  expect(await upload()).toEqual({id:10,version:2});
-  expect(calls.map(c=>c.path)).toEqual(['/api/resources/4/upload-intents','/api/resources/4/upload-intents/11111111-1111-4111-8111-111111111111/finalize']);
-  expect(calls[0].body).toMatchObject({version:1,byte_length:3145729});
+  expect(calls.map((c) => c.path)).toEqual([
+    "/api/resources/4/upload-intents",
+    "/api/resources/4/upload-intents/11111111-1111-4111-8111-111111111111/finalize",
+  ]);
+  expect(calls[0].body).toMatchObject({ version: 1, byte_length: 3145729 });
   expect(calls[0].body.sha256).toMatch(/^[a-f0-9]{64}$/);
-  calls.length=0; providerFailure=true;
-  expect((await upload()).error).toContain('No file attachment was confirmed');
+  calls.length = 0;
+  providerFailure = true;
+  expect((await upload()).error).toContain("No file attachment was confirmed");
   expect(calls).toHaveLength(1);
+});
+
+test("malformed 2xx booking replies preserve the draft and never confirm success", async ({
+  page,
+}) => {
+  await fixture(page);
+  let reply = { unexpected: "wrong shape" };
+  await page.route("**/api/booking-requests", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill(response(reply))
+      : route.fallback(),
+  );
+  await page.goto("/#/book");
+  const form = page.getByRole("form", { name: "Request a tutoring session" });
+  await form
+    .getByRole("combobox", { name: "Subject", exact: true })
+    .selectOption("1");
+  await form
+    .getByRole("combobox", { name: "Preferred Tutor", exact: true })
+    .selectOption("3");
+  await form.getByLabel("Preferred start").fill("2027-05-05T10:00");
+  await form.getByLabel("Preferred end").fill("2027-05-05T11:00");
+  await form.getByLabel("Learning goals").fill("Keep my actual draft");
+  for (const value of [
+    { unexpected: "wrong shape" },
+    [],
+    { id: 8, status: "scheduled" },
+  ]) {
+    reply = value;
+    await form.getByRole("button", { name: "Send booking request" }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "unexpected confirmation",
+    );
+    await expect(form.getByLabel("Learning goals")).toHaveValue(
+      "Keep my actual draft",
+    );
+    await expect(
+      page.getByText("The service confirmed this action.", { exact: true }),
+    ).toHaveCount(0);
+  }
+  reply = { id: 8, status: "pending" };
+  await form.getByRole("button", { name: "Send booking request" }).click();
+  await expect(
+    page.getByText("The service confirmed this action.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("per-operation confirmations reject arbitrary JSON and unapproved 204", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/#/book");
+  const results = await page.evaluate(async () => {
+    const { mutationConfirmation } = await import(
+      "/src/api/mutationContracts.js"
+    );
+    const cases = [
+      ["/booking-requests", "POST", {}],
+      ["/admin/sessions", "POST", {}],
+      ["/sessions/2/change-requests", "POST", {}],
+      ["/admin/sessions/2/changes/3/resolve", "POST", { decision: "approve" }],
+      ["/admin/sessions/2/complete", "POST", {}],
+      ["/resources", "POST", {}],
+      ["/resources/4", "PATCH", {}],
+      ["/resources/4/files", "POST", {}],
+      ["/resources/4/publish", "POST", {}],
+      ["/admin/courses", "POST", {}],
+      ["/admin/courses/8/start", "PATCH", {}],
+      ["/admin/courses/8/launch", "POST", {}],
+      ["/admin/units/9/tutors", "POST", { tutor_id: 3 }],
+      ["/admin/units/9/enrolments", "POST", { student_id: 2 }],
+      ["/notifications/6/read", "POST", {}],
+      ["/conversations/5/read", "POST", {}],
+      ["/conversations/5/messages", "POST", { body: "hi" }],
+      ["/admin/announcements", "POST", {}],
+    ];
+    return cases.every(([path, method, body]) =>
+      [{}, [], null, { id: 8 }].every((reply) => {
+        try {
+          mutationConfirmation(path, method, body, reply);
+          return false;
+        } catch {
+          return true;
+        }
+      }),
+    );
+  });
+  expect(results).toBe(true);
+});
+
+test("multipart retry keeps content identity; changed bytes generate a new identity", async ({
+  page,
+}) => {
+  await fixture(page, "tutor");
+  await page.goto("/#/dashboard/resources");
+  await page.route("**/api/resources?**", (route) =>
+    route.fulfill(
+      response({
+        items: [
+          {
+            id: 4,
+            tutor_id: 2,
+            title: "Owned draft",
+            description: "Test",
+            type: "pdf",
+            status: "draft",
+            version: 1,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 12,
+      }),
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Open resource 4" }).click();
+  const keys = [];
+  let reject = true;
+  await page.route("**/api/resources/4/files", (route) => {
+    keys.push(route.request().headers()["idempotency-key"]);
+    return route.fulfill(
+      response(
+        reject
+          ? { error: { code: "UNAVAILABLE" } }
+          : { id: 4, version: 2, byte_length: 8, mime_type: "application/pdf" },
+        reject ? 503 : 200,
+      ),
+    );
+  });
+  const form = page.getByRole("form", { name: "Upload draft file" });
+  await form
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "same.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-one"),
+    });
+  await form.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("unavailable");
+  await form.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect.poll(() => keys.length).toBe(2);
+  expect(keys[1]).toBe(keys[0]);
+  await expect(
+    form.getByRole("button", { name: "Upload file", exact: true }),
+  ).toBeEnabled();
+  await form
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "same.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-two"),
+    });
+  reject = false;
+  await form.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect.poll(() => keys.length).toBe(3);
+  expect(keys[2]).not.toBe(keys[1]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("lost finalization response retries the same intent and receipt without a second attachment", async ({
+  page,
+}) => {
+  await fixture(page, "tutor");
+  let begins = 0,
+    puts = 0,
+    finalizes = 0,
+    attachments = 0;
+  const keys = [];
+  await page.route("**/api/resources/4/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    keys.push({ path, key: route.request().headers()["idempotency-key"] });
+    if (path.endsWith("/upload-intents")) {
+      begins++;
+      return route.fulfill(
+        response({
+          intent_id: "11111111-1111-4111-8111-111111111111",
+          url: "https://uploads.example.test/private/file",
+          expires_at: new Date(Date.now() + 240000).toISOString(),
+        }),
+      );
+    }
+    finalizes++;
+    if (finalizes === 1) {
+      attachments++;
+      return route.abort("failed");
+    }
+    return route.fulfill(
+      response({
+        id: 4,
+        version: 2,
+        byte_length: 3145729,
+        mime_type: "application/pdf",
+      }),
+    );
+  });
+  await page.route("https://uploads.example.test/**", (route) => {
+    puts++;
+    return route.fulfill({ status: 200, body: "" });
+  });
+  await page.goto("/#/dashboard/resources");
+  const result = await page.evaluate(async () => {
+    const { uploadResourceFile } = await import("/src/api/resourceFiles.js");
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([new Uint8Array(3145729)], "fixture.pdf", {
+        type: "application/pdf",
+      }),
+    );
+    const options = {
+      signal: new AbortController().signal,
+      key: "stable-upload",
+      retry: {},
+    };
+    let error;
+    try {
+      await uploadResourceFile(
+        { id: 4, version: 1, type: "pdf" },
+        form,
+        options,
+        "https://uploads.example.test",
+      );
+    } catch (e) {
+      error = e.message;
+    }
+    const success = await uploadResourceFile(
+      { id: 4, version: 1, type: "pdf" },
+      form,
+      options,
+      "https://uploads.example.test",
+    );
+    return { error, success };
+  });
+  expect(result.error).toContain("Finalization outcome is unconfirmed");
+  expect(result.success.id).toBe(4);
+  expect({ begins, puts, finalizes, attachments }).toEqual({
+    begins: 1,
+    puts: 1,
+    finalizes: 2,
+    attachments: 1,
+  });
+  expect(keys[1].key).toBe(keys[2].key);
+  expect(keys[0].key).not.toBe(keys[1].key);
 });
