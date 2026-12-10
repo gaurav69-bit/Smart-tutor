@@ -59,6 +59,15 @@ test('ST-116/117 draft privacy, real image sanitisation, publish, views and admi
   const published=await r.publish('tutor',draft.id,attached.version);
   assert.equal(published.status,'published');
   assert.equal((await r.list('student',{keyword:'Algebra',subject_id:subject,limit:1})).total,1);
+  await assert.rejects(files.download('student',draft.id),{code:'NOT_FOUND'});
+  const [request]=await db('booking_requests').insert({student_id:ids.student,preferred_tutor_id:ids.tutor,subject_id:subject,starts_ms:start,ends_ms:end,goals:'Synthetic assigned subject',status:'pending',created_ms:now});
+  const assigned=await createSchedulingService(db,options).assign('admin',request,{tutor_id:ids.tutor});
+  assert.equal((await files.download('student',draft.id)).mime,'image/webp');
+  await assert.rejects(files.download('otherStudent',draft.id),{code:'NOT_FOUND'});
+  await assert.rejects(files.download('otherTutor',draft.id),{code:'NOT_FOUND'});
+  await db('tutoring_sessions').where({id:assigned.id}).update({status:'cancelled'});
+  await assert.rejects(files.download('student',draft.id),{code:'NOT_FOUND'});
+  await db('tutoring_sessions').where({id:assigned.id}).update({status:'completed'});
   assert.equal((await files.download('student',draft.id)).mime,'image/webp');
   await r.get('student',draft.id,{recordView:true});
   assert.equal((await db('resource_views').where({resource_id:draft.id}).first()).viewer_id,ids.student);

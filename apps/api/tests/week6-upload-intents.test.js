@@ -66,6 +66,9 @@ async function exercise(db){
   const offline=createResourceFileService(db,options);
   assert.deepEqual(await offline.finishPdf('owner',a.id,1,good.intent_id),attached);
   assert.equal(puts.length,1);
+  await assert.rejects(files.download('student',a.id),{code:'NOT_FOUND'});
+  const [request]=await db('booking_requests').insert({student_id:ids.student,preferred_tutor_id:ids.owner,subject_id:subject,starts_ms:now,ends_ms:now+60000,goals:'Assigned subject fixture',status:'assigned',created_ms:now});
+  await db('tutoring_sessions').insert({request_id:request,student_id:ids.student,tutor_id:ids.owner,subject_id:subject,starts_ms:now,ends_ms:now+60000,status:'completed'});
   assert.equal((await files.download('student',a.id)).expires_in,60);
   assert.equal(downloads[0].key,puts[0]);
   assert.equal(downloads[0].expiresIn,60);
@@ -86,6 +89,8 @@ async function exercise(db){
     for(const table of ['resource_upload_intents','resource_files','resource_views','resource_events'])await t(table).whereIn('resource_id',resources).del();
     await t('learning_resources').whereIn('id',resources).del();
     await t('profile_subjects').where({subject_id:subject}).del();
+    await t('tutoring_sessions').where({subject_id:subject}).del();
+    await t('booking_requests').where({subject_id:subject}).del();
     await t('subjects').where({id:subject}).del();
    });
    if(Object.keys(ids).length)await db('users').whereIn('id',Object.values(ids)).del();

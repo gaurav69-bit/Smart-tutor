@@ -79,6 +79,9 @@ test('ST-118 authenticated Week 6 HTTP routes, origin, roles, revocation and pri
   const replay=await fetch(base+path+'/files',{method:'POST',headers:{origin,cookie:actors.tutor.cookie},body:form});assert.equal(replay.status,200);assert.deepEqual(await replay.json(),attached);
   assert.equal((await call(path+'/file','student')).status,404);
   const published=await post(path+'/publish','tutor',{version:attached.version});assert.equal(published.status,200);const publishedBody=await published.json();
+  assert.equal((await call(path+'/file','student')).status,404);
+  await db('tutoring_sessions').where({id:session.id}).update({status:'scheduled'});
+  assert.equal((await call(path+'/file','other')).status,404);
   const file=await call(path+'/file','student');assert.equal(file.status,200);assert.equal(file.headers.get('content-type'),'image/webp');assert.equal(file.headers.get('content-disposition'),'attachment');assert.equal(file.headers.get('cache-control'),'no-store');assert.equal(file.headers.get('x-content-type-options'),'nosniff');
   assert.equal((await sharp(Buffer.from(await file.arrayBuffer())).metadata()).format,'webp');
   const listing=await call('/resources?keyword=algebra&limit=1','student');assert.equal(listing.status,200);const listed=await listing.json();assert.equal(listed.total,1);assert.equal(listed.items[0].file_id,resource.id);

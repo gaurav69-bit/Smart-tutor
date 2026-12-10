@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {inspectStaticPdf} from './pdf-inspector.js';
 import {sanitizeProfilePhoto} from './profile-photo-service.js';
+import {mayReadResourceFile} from './resource-entitlement.js';
 const SMALL=3*1024*1024,LARGE=20*1024*1024;
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -137,6 +138,7 @@ export function createResourceFileService(db,{authenticateUser,authenticateAdmin
  async download(ctx,id){
   const f=await db.transaction(async trx=>{
    const a=await actor(trx,ctx),r=await resource(trx,id);
+   if(!await mayReadResourceFile(trx,a,r))throw fail('NOT_FOUND','Resource not found');
    if(a.role!=='admin'&&!(a.role==='tutor'&&a.id===Number(r.tutor_id))){
     if(r.status!=='published'||!await trx('users').where({id:r.tutor_id,role:'tutor',approval_status:'approved'}).whereNotNull('email_verified_at').first('id'))throw fail('NOT_FOUND','Resource not found');
    }
