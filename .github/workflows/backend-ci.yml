@@ -113,5 +113,6 @@ jobs:
           node --test --test-name-pattern "disposable MySQL" tests/availability-http.test.js
           node --test --test-name-pattern "disposable MySQL" tests/week5-cross-feature.test.js
           node --test --test-name-pattern "real MySQL" tests/week6-lifecycle.test.js
+          node --test --test-name-pattern "disposable MySQL" tests/student-booking-service.test.js
           node --test --test-name-pattern "disposable MySQL" tests/week6-upload-intents.test.js
           node --test --test-name-pattern "disposable MySQL" tests/student-activation.test.js
