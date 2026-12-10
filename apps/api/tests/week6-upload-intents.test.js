@@ -37,7 +37,11 @@ test('ST-118 signed upload intent ownership, expiry, checksum and one-time promo
   await assert.rejects(files.beginPdf('other',a.id,1,input),{code:'NOT_FOUND'});
   const expired=await files.beginPdf('owner',a.id,1,input);
   assert.equal(signed.at(-1).expiresIn,300);
-  await assert.rejects(files.beginPdf('owner',a.id,1,input),{code:'CONFLICT'});
+  now+=1000;
+  const replayed=await files.beginPdf('owner',a.id,1,input);
+  assert.equal(replayed.intent_id,expired.intent_id);assert.equal(replayed.expires_at,expired.expires_at);
+  assert.equal(signed.at(-1).expiresIn,299);
+  await assert.rejects(files.beginPdf('owner',a.id,1,{...input,sha256:'a'.repeat(64)}),{code:'CONFLICT'});
   now+=300001;
   await assert.rejects(files.finishPdf('owner',a.id,1,expired.intent_id),{code:'CONFLICT'});
   const bad=await files.beginPdf('owner',a.id,1,input);
@@ -66,5 +70,14 @@ test('ST-118 signed upload intent ownership, expiry, checksum and one-time promo
   assert.equal(downloads[0].key,puts[0]);
   assert.equal(downloads[0].expiresIn,60);
   assert.equal((await db('resource_upload_intents').where({id:good.intent_id}).first()).status,'completed');
+  const small=await draft(),smallBytes=Buffer.from('%PDF-1.4\nSynthetic\n%%EOF\n');
+  const results=await Promise.all([files.upload('owner',small.id,1,smallBytes,'application/pdf'),files.upload('owner',small.id,1,smallBytes,'application/pdf')]);
+  assert.deepEqual(results[0],results[1]);
+  assert.equal((await db('resource_files').where({resource_id:small.id})).length,1);
+  assert.equal((await db('resource_upload_intents').where({resource_id:small.id,status:'small_completed'})).length,1);
+  await assert.rejects(files.upload('owner',small.id,1,Buffer.from('%PDF-1.4\nDifferent\n%%EOF\n'),'application/pdf'),{code:'CONFLICT'});
+  await assert.rejects(files.upload('other',small.id,1,smallBytes,'application/pdf'),{code:'NOT_FOUND'});
+  await r.publish('owner',small.id,2);
+  assert.deepEqual(await offline.upload('owner',small.id,1,smallBytes,'application/pdf'),results[0]);
  }finally{await db.destroy();}
 });
