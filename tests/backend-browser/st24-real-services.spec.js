@@ -190,7 +190,7 @@ test('ST-24 candidate: automatic-runtime account, admin, tutor and profile accep
     await student.getByRole('button',{name:'Update password',exact:true}).click();await expect(student.getByRole('status').filter({hasText:'Password updated'})).toBeVisible();
     expect((await student.request.get('/api/auth/me')).status()).toBe(401);
     await capture(student,'automatic-reset-no-session');
-    // Public registration keeps its separate pending-approval policy.
+    // The pinned historical runtime still requires manual student approval.
     const publicStudent=await newPage();await publicStudent.goto('/#/register');
     for(const [label,value] of Object.entries({'Full name':'Public Student',Username:'public_student','Email address':'public-student@example.test','Confirm email':'public-student@example.test',Password:password,'Confirm password':password,Subject:'Synthetic mathematics','Date of birth':'2000-01-01','Home address (private)':'Synthetic address'}))
       await publicStudent.getByLabel(label,{exact:true}).fill(value);
@@ -198,9 +198,14 @@ test('ST-24 candidate: automatic-runtime account, admin, tutor and profile accep
     await expect(publicStudent.getByRole('status')).toContainText(/created/i);
     await verify(publicStudent,'public-student@example.test');
     const publicRecord=(await (await page.request.get('/api/admin/users')).json()).find(u=>u.email==='public-student@example.test');
-    expect(publicRecord.verified).toBe(true);expect(publicRecord.status).toBe('pending');
+    expect(publicRecord.verified).toBe(true);
+    expect(publicRecord.status).toBe(process.env.STUDENT_VERIFICATION_POLICY === 'historical' ? 'pending' : 'active');
     expect((await publicStudent.request.get('/api/auth/me')).status()).toBe(401);
-    await capture(publicStudent,'public-student-verified-still-pending');
+    await capture(publicStudent,'public-student-verified');
+    if (process.env.STUDENT_VERIFICATION_POLICY !== 'historical') {
+      await login(publicStudent, 'public-student@example.test');
+      await capture(publicStudent, 'public-student-signed-in');
+    }
     // Expired persisted administrator session is refused independently of UI state.
     await runtime.db('sessions').update({expires_at:new Date(Date.now()-1000)});
     expect((await page.request.get('/api/admin/users')).status()).toBe(403);

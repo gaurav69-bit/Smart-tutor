@@ -29,6 +29,7 @@ jobs:
       - run: npm run test:frontend
         env:
           VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+          VITE_RESOURCE_STORAGE_ORIGIN: https://uploads.example.test
       - run: npm run test:frontend -- tests/frontend/captcha-configured.spec.js --output=test-results-captcha
         env:
           VITE_TURNSTILE_SITE_KEY: synthetic-public-key
@@ -85,6 +86,7 @@ jobs:
           npm run test:frontend -- --output=test-results-integration
         env:
           VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+          STUDENT_VERIFICATION_POLICY: historical
       - name: Candidate backend regressions
         if: matrix.kind == 'candidate'
         working-directory: .integration-backend
@@ -96,4 +98,43 @@ jobs:
         with:
           name: st24-${{ matrix.kind }}-backend-browser-evidence
           path: .integration-backend/test-results-integration/
+          retention-days: 7
+  week6-integration:
+    name: week6-connected (pinned combined backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          # Review-only combined candidate, never a release merge/deployment.
+          ref: ead806bfb3135c25d6c3810ff9acbbb5205271b7
+          path: .week6-backend
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: package.json
+      - name: Test frontend through actual opted-in Week 6 HTTP runtime
+        run: |
+          cp -R src/. .week6-backend/src/
+          cp -R public/. .week6-backend/public/
+          cp tests/backend-browser/week6-runtime.js .week6-backend/tests/backend-browser/
+          cp tests/backend-browser/week6-connected.spec.js .week6-backend/tests/backend-browser/
+          cd .week6-backend
+          npm ci
+          npm ci --prefix apps/api --no-audit --no-fund
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:frontend -- tests/backend-browser/week6-connected.spec.js --output=test-results-week6-connected
+        env:
+          VITE_API_PROXY_TARGET: http://127.0.0.1:3001
+          # Synthetic provider origin used only by the connected test adapter.
+          VITE_RESOURCE_STORAGE_ORIGIN: https://uploads.example.test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: st25-connected-week6-evidence
+          path: .week6-backend/test-results-week6-connected/
           retention-days: 7
