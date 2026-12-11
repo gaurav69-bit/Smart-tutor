@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useSession } from "../auth/Session.jsx";
 import { uploadResourceFile } from "../api/resourceFiles.js";
-import { apiBase } from "../api/services.js";
+import ResourceDownload from "../components/ResourceDownload.jsx";
 import { identifier, useLearning } from "../api/learning.js";
 import {
   Command,
@@ -9,6 +9,10 @@ import {
   Pagination,
   idField,
 } from "../components/LearningControls.jsx";
+
+const largeUploadsConfigured = Boolean(
+  import.meta.env.VITE_RESOURCE_STORAGE_ORIGIN,
+);
 
 function fields(r = {}) {
   return [
@@ -64,7 +68,7 @@ export default function LearningResources() {
       <h1>Learning resources</h1>
       <p>
         Explore published teaching materials. Files remain protected by your
-        account and course permissions.
+        assigned subjects and account permissions.
       </p>
       <form
         className="panel learning-filters"
@@ -176,14 +180,11 @@ export default function LearningResources() {
           <p>{selected.description}</p>
           {Number.isSafeInteger(Number(selected.file_id)) &&
           Number(selected.file_id) > 0 ? (
-            <a
-              className="btn secondary"
-              href={`${apiBase}/resources/${identifier(selected.id)}/files/${identifier(selected.file_id)}`}
-              download
-              rel="noreferrer"
-            >
-              Download authorised file
-            </a>
+            <ResourceDownload
+              key={`${selected.id}-${selected.file_id}`}
+              resourceId={selected.id}
+              fileId={selected.file_id}
+            />
           ) : (
             <p>No downloadable file is currently supplied by the service.</p>
           )}
@@ -214,7 +215,12 @@ export default function LearningResources() {
                     fields={[
                       {
                         name: "file",
-                        label: "PDF (up to 20 MB) or still image (up to 3 MB)",
+                        label:
+                          selected.type === "pdf"
+                            ? largeUploadsConfigured
+                              ? "PDF (up to 20 MiB)"
+                              : "PDF (up to 3 MiB)"
+                            : "Still image (up to 3 MiB)",
                         type: "file",
                         accept:
                           selected.type === "pdf"
@@ -224,6 +230,13 @@ export default function LearningResources() {
                       },
                     ]}
                     transform={(d) => {
+                      if (
+                        !largeUploadsConfigured &&
+                        d.get("file")?.size > 3 * 1024 * 1024
+                      )
+                        throw new Error(
+                          "Choose a file up to 3 MiB. Larger PDF uploads are not enabled.",
+                        );
                       d.set("version", String(selected.version));
                       return d;
                     }}
@@ -234,10 +247,10 @@ export default function LearningResources() {
                     submit="Upload file"
                   />
                   <p>
-                    Large PDFs use a private upload permission followed by
-                    server validation. Storage must be configured before this
-                    option is available. Videos and external links are not
-                    accepted.
+                    {largeUploadsConfigured
+                      ? "Large PDFs use a private upload permission followed by server validation."
+                      : "PDFs and still images up to 3 MiB are supported. Larger PDF uploads are not enabled."}{" "}
+                    Videos and external links are not accepted.
                   </p>
                   <Command
                     title="Publish draft"
