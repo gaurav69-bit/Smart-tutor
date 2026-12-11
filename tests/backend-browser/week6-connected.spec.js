@@ -197,30 +197,26 @@ for (const width of [390, 768, 1440])
       // This fixture is not presented as a booking created through a past-date request.
       const pastStart = Date.now() - 7200000,
         pastEnd = Date.now() - 3600000;
-      const [pastRequest] = await runtime
-        .db("booking_requests")
-        .insert({
-          student_id: runtime.actors.student.id,
-          preferred_tutor_id: runtime.actors.tutor.id,
-          subject_id: runtime.subject,
-          starts_ms: pastStart,
-          ends_ms: pastEnd,
-          goals: "Synthetic historical fixture",
-          status: "assigned",
-          created_ms: pastStart,
-        });
-      const [pastId] = await runtime
-        .db("tutoring_sessions")
-        .insert({
-          request_id: pastRequest,
-          student_id: runtime.actors.student.id,
-          tutor_id: runtime.actors.tutor.id,
-          subject_id: runtime.subject,
-          starts_ms: pastStart,
-          ends_ms: pastEnd,
-          status: "scheduled",
-          version: 1,
-        });
+      const [pastRequest] = await runtime.db("booking_requests").insert({
+        student_id: runtime.actors.student.id,
+        preferred_tutor_id: runtime.actors.tutor.id,
+        subject_id: runtime.subject,
+        starts_ms: pastStart,
+        ends_ms: pastEnd,
+        goals: "Synthetic historical fixture",
+        status: "assigned",
+        created_ms: pastStart,
+      });
+      const [pastId] = await runtime.db("tutoring_sessions").insert({
+        request_id: pastRequest,
+        student_id: runtime.actors.student.id,
+        tutor_id: runtime.actors.tutor.id,
+        subject_id: runtime.subject,
+        starts_ms: pastStart,
+        ends_ms: pastEnd,
+        status: "scheduled",
+        version: 1,
+      });
       await admin.reload();
       await admin
         .getByRole("button", { name: `View session ${pastId}`, exact: true })
@@ -340,12 +336,34 @@ for (const width of [390, 768, 1440])
       expect(file.status()).toBe(200);
       expect(file.headers()["content-type"]).toContain("image/webp");
       expect(file.headers()["cache-control"]).toBe("no-store");
-      await expect(
-        student.getByRole("link", { name: "Download authorised file" }),
-      ).toHaveAttribute(
-        "href",
-        `/api/resources/${resource.id}/files/${resource.id}`,
+      const downloadStarted = student.waitForEvent("download");
+      await student
+        .getByRole("button", { name: "Download authorised file", exact: true })
+        .click();
+      const downloaded = await downloadStarted;
+      await downloaded.saveAs(
+        info.outputPath(`authorised-resource-${width}.webp`),
       );
+      expect(downloaded.suggestedFilename()).toBe(
+        `resource-${resource.id}.webp`,
+      );
+      await expect(
+        student.getByRole("status").filter({ hasText: "Download started." }),
+      ).toBeVisible();
+      await other.goto("/#/dashboard/resources");
+      await other
+        .getByRole("button", {
+          name: `Open resource ${resource.id}`,
+          exact: true,
+        })
+        .click();
+      await other
+        .getByRole("button", { name: "Download authorised file", exact: true })
+        .click();
+      await expect(other.getByRole("alert")).toContainText(
+        "not available for your account",
+      );
+
       await student.screenshot({
         path: info.outputPath(`resource-published-${width}.png`),
         fullPage: true,
@@ -396,6 +414,10 @@ test("Week 6 real finalization response loss replays one large PDF attachment (s
   baseURL,
 }, info) => {
   test.setTimeout(120000);
+  test.skip(
+    !process.env.VITE_RESOURCE_STORAGE_ORIGIN,
+    "Deferred large-PDF provider regression requires an explicit synthetic test origin.",
+  );
   const { createHash } = await import("node:crypto");
   const objects = new Map();
   let promoted = 0,

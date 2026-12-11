@@ -30,6 +30,10 @@ jobs:
         env:
           VITE_API_PROXY_TARGET: http://127.0.0.1:3001
           VITE_RESOURCE_STORAGE_ORIGIN: https://uploads.example.test
+      - name: Verify default database-only file limit
+        run: npm run test:frontend -- tests/frontend/week67.spec.js --grep "default database-only" --output=test-results-database-scope
+        env:
+          VITE_API_PROXY_TARGET: http://127.0.0.1:3001
       - run: npm run test:frontend -- tests/frontend/captcha-configured.spec.js --output=test-results-captcha
         env:
           VITE_TURNSTILE_SITE_KEY: synthetic-public-key
@@ -40,6 +44,7 @@ jobs:
           path: |
             test-results/
             test-results-captcha/
+            test-results-database-scope/
           retention-days: 7
   week5-integration:
     name: week5-integration (${{ matrix.kind }})
@@ -110,7 +115,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           # Review-only combined candidate, never a release merge/deployment.
-          ref: ead806bfb3135c25d6c3810ff9acbbb5205271b7
+          ref: 15dd517f18bbc89c6f52b8476a04e7b983b7505b
           path: .week6-backend
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
