@@ -1,3 +1,4 @@
+import { canonicalSubjectName } from '../subject-catalogue.js';
 // Approval Pending: matches the proposed ST-141 payload in integration tests.
 const sharedFields = { subject: 100 };
 const roleFields = {
@@ -27,7 +28,8 @@ export function validateRegistrationProfile(input) {
     if (!value || value.length > limit) {
       errors[field] = `Enter 1–${limit} characters.`;
     } else {
-      profile[field] = value;
+      if (field === 'subject' && !canonicalSubjectName(value)) errors.subject = 'Choose a genuine teaching or learning subject, not All or Any.';
+      else profile[field] = value;
     }
   }
 
