@@ -17,6 +17,7 @@
       "integration/ST-113-week5-backend": false,
       "release/security-tutor-integration": false,
       "feature/ST-25-ST-26-frontend": false,
+      "feature/ST-26-communication-recovery": false,
       "chore/ST-44-week6-hosting": false
     }
   },

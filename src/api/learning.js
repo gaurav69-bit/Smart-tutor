@@ -1,4 +1,4 @@
-// Proposed ST-25/ST-26 HTTP boundary. Runtime integration awaits backend review.
+// Shared learning HTTP boundary. Week 7 services still require backend integration.
 import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "./services.js";
 
@@ -126,29 +126,40 @@ export function listResult(data) {
 }
 export function useLearning(path, { poll = false } = {}) {
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState({ loading: true, data: null, error: "" });
+  const [state, setState] = useState({ loading: true, data: null, error: "", stale: false, errorStatus: null });
   const reload = useCallback(() => setRevision((x) => x + 1), []);
   useEffect(() => {
     const controller = new AbortController();
     let timer;
-    setState({ loading: true, data: null, error: "" });
+    let keepPolling = true;
+    setState({ loading: true, data: null, error: "", stale: false, errorStatus: null });
     async function read() {
       try {
         const data = listResult(
           await learningRequest(path, { signal: controller.signal }),
         );
         if (!controller.signal.aborted)
-          setState({ loading: false, data, error: "" });
+          setState({ loading: false, data, error: "", stale: false, errorStatus: null });
       } catch (error) {
-        if (!controller.signal.aborted)
-          setState({
-            loading: false,
-            data: null,
-            error: error.message || "Unable to reach the service.",
+        if (!controller.signal.aborted) {
+          const accessLost = [401, 403, 404].includes(error.status);
+          // A revoked/expired session must clear protected records and stop polling.
+          // Transient failures can retain the last successful snapshot, visibly stale.
+          keepPolling = !accessLost;
+          setState((previous) => {
+            const data = poll && !accessLost ? previous.data : null;
+            return {
+              loading: false,
+              data,
+              stale: Boolean(data),
+              errorStatus: error.status || null,
+              error: error.message || "Unable to reach the service.",
+            };
           });
+        }
       } finally {
         // Schedule after completion; no overlapping requests or detached polling.
-        if (poll && !controller.signal.aborted) timer = setTimeout(read, 5000);
+        if (poll && keepPolling && !controller.signal.aborted) timer = setTimeout(read, 5000);
       }
     }
     read();

@@ -65,7 +65,7 @@ export default function Communication({ mode = "messages" }) {
           </div>
         )}
       </LearningList>
-      {mode === "messages" && conversation && (
+      {mode === "messages" && conversation && ![401, 403, 404].includes(list.errorStatus) && (
         <MessageThread
           key={conversation.id}
           conversation={conversation}
@@ -125,6 +125,7 @@ function MessageThread({ conversation, onRead }) {
           </ol>
         )}
       </LearningList>
+      {![401, 403, 404].includes(thread.errorStatus) && <>
       <Command
         title="Mark conversation read"
         path={`/conversations/${conversation.id}/read`}
@@ -157,6 +158,7 @@ function MessageThread({ conversation, onRead }) {
         }}
         submit="Send message"
       />
+      </>}
     </section>
   );
 }

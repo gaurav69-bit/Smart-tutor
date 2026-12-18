@@ -364,6 +364,50 @@ test("course creation uses canonical subject IDs; enrolment remains admin-only",
     page.getByRole("combobox", { name: "Approved eligible Tutor" }),
   ).toContainText("Synthetic Tutor");
 });
+
+test("communication polling retains a visibly stale snapshot and draft, then recovers", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto("/#/dashboard/messages");
+  await page.getByRole("button", { name: "Read conversation 5" }).click();
+  await expect(page.getByText("A test message", { exact: true })).toBeVisible();
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Keep this through a temporary outage");
+  await composer.focus();
+  state.fail = true;
+  await expect(page.getByText(/Showing previously loaded records/).first()).toBeVisible({ timeout: 9000 });
+  await expect(page.getByText("A test message", { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("Keep this through a temporary outage");
+  await expect(composer).toBeFocused();
+  expect(state.sent).toBe(0);
+  state.fail = false;
+  state.messages.push({ id: 3, sender_id: 3, body: "Recovered update", created_at: "2027-01-03T00:00:00Z" });
+  await expect(page.getByText("Recovered update", { exact: true })).toBeVisible({ timeout: 9000 });
+  await expect(page.getByText(/Showing previously loaded records/)).toHaveCount(0, { timeout: 9000 });
+  await expect(composer).toHaveValue("Keep this through a temporary outage");
+});
+
+for (const status of [401, 403]) test(`communication clears protected history and stops polling after ${status}`, async ({ page }) => {
+  const state = await fixture(page);
+  let revoked = false;
+  let rejectedReads = 0;
+  await page.route("**/api/conversations**", async (route) => {
+    if (!revoked) return route.fallback();
+    rejectedReads++;
+    return route.fulfill(response({ error: { code: status === 401 ? "AUTH_REQUIRED" : "FORBIDDEN" } }, status));
+  });
+  await page.goto("/#/dashboard/messages");
+  await page.getByRole("button", { name: "Read conversation 5" }).click();
+  await expect(page.getByText("A test message", { exact: true })).toBeVisible();
+  revoked = true;
+  await expect(page.getByRole("button", { name: "Read conversation 5" })).toHaveCount(0, { timeout: 9000 });
+  await expect(page.getByText("A test message", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Showing previously loaded records/)).toHaveCount(0);
+  const reads = rejectedReads;
+  await page.waitForTimeout(5200);
+  expect(rejectedReads).toBe(reads);
+  expect(state.sent).toBe(0);
+});
 test("unavailable service shows retry without invented records", async ({
   page,
 }) => {
