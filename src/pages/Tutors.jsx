@@ -204,8 +204,9 @@ export default function Tutors() {
                   <p>No availability published.</p>
                 )}
                 <p>
-                  Booking requests will be connected in the scheduling
-                  contribution.
+                  Students can submit booking requests from their dashboard.
+                  Requests require administrator assignment before a session is
+                  confirmed.
                 </p>
               </aside>
             </div>
