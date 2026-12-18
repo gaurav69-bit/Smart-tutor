@@ -17,13 +17,16 @@ export function LearningList({
       {resource.error && (
         <div className="panel">
           <p role="alert">{resource.error}</p>
+          {resource.stale && (
+            <p role="status">Showing previously loaded records. Read states and counts may be out of date until the connection recovers.</p>
+          )}
           <button className="btn secondary" onClick={resource.reload}>
             Retry list
           </button>
         </div>
       )}
       {!resource.loading &&
-        !resource.error &&
+        (!resource.error || resource.stale) &&
         (!resource.data?.items.length ? (
           <p>{empty}</p>
         ) : (
